@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GapMiner · AI 缺口挖掘助手 MVP</title>
+<style>
+  :root {
+    --primary: #4f46e5; --primary-light: #818cf8; --primary-bg: #eef2ff;
+    --ink: #0f172a; --ink-2: #334155; --ink-3: #64748b; --ink-4: #94a3b8;
+    --bg: #f8fafc; --card: #ffffff; --line: #e2e8f0; --line-2: #f1f5f9;
+    --green: #059669; --green-bg: #ecfdf5;
+    --amber: #d97706; --amber-bg: #fffbeb;
+    --red: #dc2626; --red-bg: #fef2f2;
+    --blue: #0284c7; --blue-bg: #f0f9ff;
+    --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
+    --shadow-md: 0 4px 12px rgba(15,23,42,.07);
+    --shadow-lg: 0 12px 32px rgba(79,70,229,.14);
+    --radius: 14px;
+    --font: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font); background: var(--bg); color: var(--ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  /* ============ 布局:侧边栏 + 主区 ============ */
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 232px; background: linear-gradient(180deg,#111827 0%,#1e1b4b 100%); color: #cbd5e1; padding: 24px 16px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; }
+  .brand .mark { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#6366f1,#a855f7); display: flex; align-items: center; justify-content: center; font-size: 17px; box-shadow: 0 4px 14px rgba(99,102,241,.4); }
+  .brand .name { font-weight: 700; color: #fff; font-size: 15px; letter-spacing: .3px; }
+  .brand .name small { display: block; font-weight: 400; color: #818cf8; font-size: 11px; letter-spacing: .5px; }
+
+  .nav { flex: 1; }
+  .nav .sec { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; padding: 14px 12px 8px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; cursor: pointer; margin-bottom: 2px; transition: all .15s; position: relative; }
+  .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .nav-item.active { background: rgba(99,102,241,.22); color: #c7d2fe; font-weight: 600; }
+  .nav-item.active::before { content: ""; position: absolute; left: 0; top: 20%; height: 60%; width: 3px; border-radius: 3px; background: #818cf8; }
+  .nav-item .num { margin-left: auto; font-size: 11px; background: rgba(255,255,255,.1); padding: 1px 8px; border-radius: 12px; }
+  .nav-item.done .num { background: rgba(16,185,129,.25); color: #6ee7b7; }
+
+  .side-foot { font-size: 11px; color: #475569; padding: 12px; line-height: 1.7; border-top: 1px solid rgba(255,255,255,.07); }
+  .side-key { display: flex; align-items: center; gap: 6px; color: #94a3b8; margin-bottom: 8px; }
+  .side-key.bad { color: #fbbf24; }
+  .side-key.ok { color: #6ee7b7; }
+  .side-set { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.08); border: none; color: #c7d2fe; font-size: 11.5px; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-family: inherit; margin-bottom: 8px; transition: background .15s; }
+  .side-set:hover { background: rgba(99,102,241,.3); }
+  .side-cost { color: #64748b; }
+
+  .main { flex: 1; padding: 36px 44px 80px; max-width: 1060px; }
+
+  /* ============ 通用 ============ */
+  .page { display: none; animation: slideUp .35s ease; }
+  .page.on { display: block; }
+  .hidden { display: none !important; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .page-head { margin-bottom: 26px; }
+  .kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--primary); background: var(--primary-bg); padding: 4px 12px; border-radius: 20px; margin-bottom: 12px; }
+  .page-head h1 { font-size: 26px; font-weight: 800; letter-spacing: -.3px; }
+  .page-head p { color: var(--ink-3); font-size: 14px; margin-top: 8px; line-height: 1.7; max-width: 640px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 11px 24px; border-radius: 11px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all .18s; }
+  .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 2px 10px rgba(79,70,229,.35); }
+  .btn-primary:hover { background: #4338ca; transform: translateY(-1px); box-shadow: 0 5px 16px rgba(79,70,229,.4); }
+  .btn-ghost { background: var(--card); color: var(--ink-2); border: 1px solid var(--line); }
+  .btn-ghost:hover { border-color: var(--primary-light); color: var(--primary); }
+  .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; font-weight: 500; }
+  .btn-danger:hover { background: #fee2e2; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; box-shadow: none; }
+  .btn-sm { padding: 6px 14px; font-size: 12.5px; border-radius: 8px; }
+  .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; gap: 12px; }
+
+  /* ============ 恢复横幅 / 错误框 / 成本条 ============ */
+  .resume-banner { display: flex; align-items: center; gap: 14px; background: var(--blue-bg); border: 1px solid #bae6fd; color: #0369a1; border-radius: 12px; padding: 14px 18px; font-size: 13.5px; margin-bottom: 18px; line-height: 1.6; flex-wrap: wrap; }
+  body.dark .resume-banner { background: rgba(2,132,199,.12); border-color: #155e75; color: #7dd3fc; }
+  .err-box { background: var(--red-bg); border: 1px solid #fecaca; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; font-size: 13.5px; color: var(--red); line-height: 1.7; }
+  .err-box .err-actions { margin-top: 10px; display: flex; gap: 10px; }
+  .cost-strip { font-size: 12px; color: var(--ink-3); background: var(--line-2); border-radius: 10px; padding: 9px 14px; margin-top: 16px; line-height: 1.7; }
+
+  /* ============ 步骤① 上传 ============ */
+  .dropzone { border: 2px dashed var(--line); border-radius: 18px; padding: 58px 24px; text-align: center; cursor: pointer; transition: all .25s; background: linear-gradient(180deg,#fbfcfe,#f7f9fc); position: relative; overflow: hidden; }
+  .dropzone::after { content: ""; position: absolute; inset: 0; background: radial-gradient(420px 180px at 50% 0%, rgba(99,102,241,.08), transparent); pointer-events: none; }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--primary-light); background: var(--primary-bg); box-shadow: var(--shadow-lg); }
+  .dropzone .dz-icon { width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 20px; background: linear-gradient(135deg,#eef2ff,#faf5ff); display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: var(--shadow-sm); transition: transform .25s; }
+  .dropzone:hover .dz-icon, .dropzone.dragover .dz-icon { transform: translateY(-4px) scale(1.05); }
+  .dropzone .dz-title { font-size: 16.5px; font-weight: 700; }
+  .dropzone .dz-title u { color: var(--primary); text-decoration-color: var(--primary-light); text-underline-offset: 3px; cursor: pointer; }
+  .dropzone .dz-sub { color: var(--ink-3); font-size: 13px; margin-top: 8px; }
+  .hint-row { display: flex; gap: 10px; margin: 18px 0 4px; flex-wrap: wrap; }
+  .hint { font-size: 12px; padding: 5px 12px; border-radius: 20px; background: var(--line-2); color: var(--ink-3); display: inline-flex; gap: 5px; align-items: center; }
+  .hint.warn { background: var(--amber-bg); color: var(--amber); }
+
+  .file-input { display: none; }
+
+  /* ============ 文件表 ============ */
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+  .tbl th { text-align: left; padding: 12px 16px; background: var(--line-2); color: var(--ink-3); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .tbl th:first-child { border-radius: 10px 0 0 0; } .tbl th:last-child { border-radius: 0 10px 0 0; }
+  .tbl td { padding: 13px 16px; border-bottom: 1px solid var(--line-2); }
+  .tbl tr { transition: background .12s; }
+  .tbl tbody tr:hover { background: #fafbfe; }
+  .tbl .fname { font-weight: 500; display: flex; align-items: center; gap: 9px; word-break: break-all; }
+  .tbl .fname .fic { width: 30px; height: 30px; border-radius: 8px; background: var(--red-bg); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
+
+  .badge { font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.ok { background: var(--green-bg); color: var(--green); }
+  .badge.bad { background: var(--red-bg); color: var(--red); }
+  .badge.poor { background: var(--amber-bg); color: var(--amber); }
+  .badge.wait { background: var(--line-2); color: var(--ink-4); }
+  .badge.check { background: var(--blue-bg); color: var(--blue); }
+
+  .empty { text-align: center; padding: 56px 20px; color: var(--ink-4); font-size: 14px; }
+  .empty .e-ic { font-size: 34px; margin-bottom: 10px; }
+
+  /* ============ 步骤③ 进度 ============ */
+  .phases { max-width: 620px; margin: 8px auto; }
+  .phase { display: flex; gap: 16px; position: relative; padding-bottom: 30px; }
+  .phase:last-child { padding-bottom: 0; }
+  .phase::before { content: ""; position: absolute; left: 21px; top: 46px; bottom: 6px; width: 2px; background: var(--line); }
+  .phase:last-child::before { display: none; }
+  .phase.done::before { background: var(--green); }
+  .ph-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--line-2); display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; border: 2px solid transparent; transition: all .25s; z-index: 1; }
+  .phase.running .ph-icon { background: var(--primary-bg); border-color: var(--primary-light); box-shadow: 0 0 0 5px rgba(99,102,241,.12); animation: pulse 1.6s infinite; }
+  .phase.done .ph-icon { background: var(--green-bg); border-color: #a7f3d0; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 4px rgba(99,102,241,.1);} 50% { box-shadow: 0 0 0 9px rgba(99,102,241,.06);} }
+  .ph-body { flex: 1; padding-top: 2px; }
+  .ph-title { font-weight: 700; font-size: 14.5px; }
+  .ph-sub { color: var(--ink-3); font-size: 12.5px; margin: 4px 0 10px; }
+  .ph-state { font-size: 12px; font-weight: 600; float: right; color: var(--ink-4); }
+  .phase.running .ph-state { color: var(--primary); }
+  .phase.done .ph-state { color: var(--green); }
+  .pbar { height: 7px; background: var(--line-2); border-radius: 4px; overflow: hidden; }
+  .pbar .fill { height: 100%; width: 0%; border-radius: 4px; background: linear-gradient(90deg,#6366f1,#8b5cf6); transition: width .45s ease; }
+  .phase.done .pbar .fill { background: var(--green); }
+  .cancel-row { text-align: center; margin-top: 26px; }
+
+  /* ============ 步骤④ 结果 ============ */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; position: relative; overflow: hidden; box-shadow: var(--shadow-sm); }
+  .stat::after { content: ""; position: absolute; right: -20px; top: -20px; width: 70px; height: 70px; border-radius: 50%; background: var(--primary-bg); opacity: .6; }
+  .stat .num { font-size: 30px; font-weight: 800; letter-spacing: -1px; background: linear-gradient(135deg,#4f46e5,#7c3aed); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat .lbl { font-size: 12px; color: var(--ink-3); margin-top: 4px; font-weight: 500; }
+  .stat.warn .num { background: linear-gradient(135deg,#d97706,#f59e0b); -webkit-background-clip: text; background-clip: text; }
+
+  .blocked-line { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); background: var(--line-2); border-radius: 10px; padding: 9px 14px; margin-bottom: 16px; }
+
+  .topic { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 18px; box-shadow: var(--shadow-sm); overflow: hidden; }
+  .topic-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer; transition: background .15s; background: linear-gradient(90deg,#fbfcfe,#fff); }
+  .topic-head:hover { background: var(--line-2); }
+  .topic-head .t-ic { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg,#eef2ff,#faf5ff); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+  .topic-head .t-name { font-weight: 700; font-size: 15px; }
+  .topic-head .t-count { font-size: 12px; color: var(--ink-4); background: var(--line-2); padding: 3px 10px; border-radius: 20px; }
+  .topic-head .chev { margin-left: auto; color: var(--ink-4); transition: transform .2s; }
+  .topic.open .topic-head .chev { transform: rotate(180deg); }
+  .topic-body { padding: 8px 20px 18px; display: none; }
+  .topic.open .topic-body { display: block; }
+
+  .gap { border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 12px 0; background: #fff; transition: box-shadow .2s; }
+  .gap:hover { box-shadow: var(--shadow-md); }
+  .gap.no-ev { background: #fafafa; border-style: dashed; }
+  .gap-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .gap-title { font-weight: 700; font-size: 15px; flex: 1; line-height: 1.5; }
+  .tag { font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 6px; letter-spacing: .3px; flex-shrink: 0; margin-top: 2px; }
+  .tag.ev { background: var(--green-bg); color: var(--green); }
+  .tag.no-ev { background: var(--amber-bg); color: var(--amber); }
+  .gap-desc { font-size: 13.5px; color: var(--ink-2); margin: 10px 0 14px; line-height: 1.75; }
+
+  .ev-btn { background: var(--primary-bg); border: 1px solid #c7d2fe; color: #4338ca; padding: 7px 14px; border-radius: 9px; font-size: 12.5px; cursor: pointer; font-family: inherit; font-weight: 500; transition: all .15s; }
+  .ev-btn:hover { background: #e0e7ff; transform: translateY(-1px); }
+  .ev-panel { margin-top: 12px; background: linear-gradient(135deg,#f8faff,#f5f3ff); border: 1px solid #dbe4ff; border-radius: 10px; padding: 15px 17px; font-size: 13px; display: none; animation: slideUp .25s ease; }
+  .ev-panel.show { display: block; }
+  .ev-src { font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 7px; color: var(--ink-2); flex-wrap: wrap; }
+  .ev-src .file-chip { background: var(--red-bg); color: var(--red); font-size: 11px; padding: 2px 8px; border-radius: 6px; }
+  .ev-quote { color: var(--ink-2); line-height: 1.8; padding-left: 12px; border-left: 3px solid var(--primary-light); font-style: italic; }
+  .ev-para { margin-top: 10px; font-size: 12.5px; color: var(--ink-3); background: rgba(255,255,255,.6); border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; line-height: 1.8; }
+  body.dark .ev-para { background: rgba(0,0,0,.2); }
+
+  .tp-label { margin: 16px 0 4px; font-size: 12px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .8px; display: flex; align-items: center; gap: 8px; }
+  .tp-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .tp { display: flex; gap: 11px; padding: 11px 12px; border-radius: 10px; transition: background .12s; align-items: flex-start; }
+  .tp:hover { background: var(--line-2); }
+  .tp input[type=checkbox] { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+  .tp .tp-name { font-size: 13.5px; font-weight: 600; }
+  .tp .tp-why { font-size: 12px; color: var(--ink-3); margin-top: 3px; line-height: 1.6; }
+  .gap-foot { margin-top: 14px; display: flex; justify-content: flex-end; }
+
+  /* ============ 步骤⑤ 导出 ============ */
+  .export-card { background: #0f172a; border-radius: var(--radius); padding: 26px 28px; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12.5px; line-height: 1.85; color: #cbd5e1; white-space: pre-wrap; max-height: 480px; overflow-y: auto; box-shadow: var(--shadow-md); position: relative; }
+  .export-card::-webkit-scrollbar { width: 8px; } .export-card::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  .export-card .md-h1 { color: #f472b6; font-weight: 700; } .export-card .md-h2 { color: #a78bfa; font-weight: 700; } .export-card .md-h3 { color: #67e8f9; } .export-card .md-strong { color: #fde68a; font-weight: 700; } .export-card .md-quote { color: #86efac; font-style: italic; } .export-card .md-dim { color: #64748b; }
+
+  /* toast */
+  .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-12px); background: var(--ink); color: #fff; padding: 11px 26px; border-radius: 12px; font-size: 13.5px; z-index: 100; opacity: 0; transition: all .25s; box-shadow: var(--shadow-lg); font-weight: 500; max-width: 70vw; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ============ 设置弹窗 ============ */
+  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 90; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-mask.on { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 26px 28px; width: 460px; max-width: 100%; box-shadow: var(--shadow-lg); animation: slideUp .25s ease; }
+  .modal h2 { font-size: 17px; margin-bottom: 6px; }
+  .modal .m-desc { font-size: 12.5px; color: var(--ink-3); line-height: 1.7; margin-bottom: 16px; }
+  .key-row { display: flex; gap: 8px; margin-bottom: 6px; }
+  .key-row input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; font-size: 13.5px; font-family: inherit; background: var(--bg); color: var(--ink); outline: none; }
+  .key-row input:focus { border-color: var(--primary-light); }
+  .m-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+  /* ============ 暗色模式 ============ */
+  body.dark { --primary: #818cf8; --primary-light: #a5b4fc; --primary-bg: rgba(99,102,241,.16);
+    --ink: #e2e8f0; --ink-2: #cbd5e1; --ink-3: #94a3b8; --ink-4: #64748b;
+    --bg: #0b1120; --card: #111a2e; --line: #1e293b; --line-2: #172033;
+    --green: #34d399; --green-bg: rgba(16,185,129,.12);
+    --amber: #fbbf24; --amber-bg: rgba(245,158,11,.12);
+    --red: #f87171; --red-bg: rgba(239,68,68,.12);
+    --blue: #38bdf8; --blue-bg: rgba(2,132,199,.12);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4); --shadow-md: 0 4px 14px rgba(0,0,0,.5); }
+  body.dark .stat .num { background: linear-gradient(135deg,#a5b4fc,#c4b5fd); -webkit-background-clip: text; background-clip: text; }
+  body.dark .stat.warn .num { background: linear-gradient(135deg,#fbbf24,#f59e0b); -webkit-background-clip: text; background-clip: text; }
+  body.dark .dropzone { background: #0d1526; }
+  body.dark .topic-head { background: #101a2e; }
+  body.dark .gap { background: #101a2e; }
+  body.dark .gap.no-ev { background: #0d1526; }
+  body.dark .ev-panel { background: #101a30; border-color: #2b3bcc; }
+  body.dark .ev-btn { background: rgba(99,102,241,.15); border-color: #3730a3; color: #a5b4fc; }
+  body.dark .tp:hover { background: #172033; }
+  body.dark .tbl th { background: #172033; }
+  body.dark .tbl tbody tr:hover { background: #131c30; }
+  body.dark .fic { background: rgba(239,68,68,.15) !important; }
+  body.dark .theme-btn { border-color: #334155; }
+  body.dark .export-card { background: #060a14; }
+  body.dark .empty .e-ic { filter: grayscale(.3); }
+  /* 无障碍:焦点样式 */
+  button:focus-visible, input:focus-visible, .dropzone:focus-visible, .topic-head:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* 主题切换按钮 */
+  .theme-btn { position: fixed; right: 22px; bottom: 22px; width: 46px; height: 46px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-md); cursor: pointer; font-size: 20px; z-index: 60; transition: all .2s; display: flex; align-items: center; justify-content: center; }
+  .theme-btn:hover { transform: translateY(-2px) rotate(15deg); }
+
+  /* 缺口搜索框 */
+  .search-bar { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+  .search-bar input { flex: 1; border: none; outline: none; font-size: 14px; font-family: inherit; background: transparent; color: var(--ink); }
+  .search-bar input::placeholder { color: var(--ink-4); }
+  .search-bar .s-ic { color: var(--ink-4); font-size: 16px; }
+  .search-bar .s-count { font-size: 12px; color: var(--ink-4); white-space: nowrap; }
+  .gap.dim { display: none; }
+
+  /* 响应式 */
+  @media (max-width: 900px) { .sidebar { display: none; } .main { padding: 24px 18px 60px; } }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ============ 侧边栏 ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">⛏</div>
+      <div class="name">GapMiner<small>AI 缺口挖掘助手</small></div>
+    </div>
+    <nav class="nav">
+      <div class="sec">流程</div>
+      <div class="nav-item active" data-step="1"><span>📥</span> 上传文献 <span class="num">1</span></div>
+      <div class="nav-item" data-step="2"><span>📋</span> 确认清单 <span class="num">2</span></div>
+      <div class="nav-item" data-step="3"><span>⚙️</span> 分析 <span class="num">3</span></div>
+      <div class="nav-item" data-step="4"><span>💎</span> 查看结果 <span class="num">4</span></div>
+      <div class="nav-item" data-step="5"><span>⬇️</span> 导出报告 <span class="num">5</span></div>
+    </nav>
+    <div class="side-foot">
+      <div class="side-key bad" id="keyStatus">⚠ 未配置 API Key</div>
+      <button class="side-set" id="openSettings">⚙ 设置 DeepSeek 密钥</button>
+      <div class="side-cost" id="costSide">本次任务:尚未调用模型</div>
+      <div style="margin-top:8px">纯前端运行 · 文献与密钥均不出本机</div>
+    </div>
+  </aside>
+
+  <!-- ============ 主区 ============ -->
+  <button class="theme-btn" id="themeBtn" title="切换深浅色模式" aria-label="切换深色或浅色模式">🌙</button>
+
+  <main class="main">
+
+    <!-- ① 上传 -->
+    <section class="page on" id="page1">
+      <div class="page-head">
+        <div class="kicker">🚀 第 1 步 / 共 5 步</div>
+        <h1>上传你的文献</h1>
+        <p>把开题调研收集的 PDF 拖进来。系统会先做轻量文本层检测(可解析性),再逐篇解析标题、摘要、结论与局限,中英文混合皆可。</p>
+      </div>
+      <div class="resume-banner hidden" id="resumeBanner"></div>
+      <div class="card" style="padding:14px">
+        <div class="dropzone" id="dz">
+          <div class="dz-icon">📄</div>
+          <div class="dz-title">拖拽 PDF 文件到此处,或 <u id="pick">点击选择</u></div>
+          <div class="dz-sub">支持批量 · 建议一次 10–30 篇,最多 50 篇,可多次添加 · 上传后自动检测文本层</div>
+        </div>
+        <input type="file" id="fileInput" class="file-input" multiple accept=".pdf">
+        <div class="hint-row">
+          <span class="hint">💡 建议 10–30 篇</span>
+          <span class="hint">🛡 硬上限 50 篇</span>
+          <span class="hint warn">⚠️ 加密件/扫描件将被标记,可剔除</span>
+        </div>
+      </div>
+      <div id="quickList" style="margin-top:16px"></div>
+      <div class="card hidden" id="emptyHint" style="margin-top:16px;padding:20px;text-align:center;color:var(--ink-3);font-size:13.5px">
+        📂 清单已清空。点击下方按钮重新选择文件,或直接拖拽到上传区。
+        <div style="margin-top:12px"><button class="btn btn-primary btn-sm" id="rePick">选择文件重新上传</button></div>
+      </div>
+      <div class="actions">
+        <span style="color:var(--ink-4);font-size:13px" id="p1tip">尚未上传文件</span>
+        <button class="btn btn-primary" id="to2" disabled>下一步 · 确认清单 →</button>
+      </div>
+    </section>
+
+    <!-- ② 清单 -->
+    <section class="page" id="page2">
+      <div class="page-head">
+        <div class="kicker">📋 第 2 步 / 共 5 步</div>
+        <h1>确认文献清单</h1>
+        <p>核对每个文件的可解析状态(可解析 / 无法解析 / 质量差),剔除不需要的,或返回补充。开始分析后如需修改清单,需先取消分析。</p>
+      </div>
+      <div class="card" style="padding:14px"><div id="fileTable"></div></div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="back1">← 返回上传</button>
+        <button class="btn btn-primary" id="start">开始分析 →</button>
+      </div>
+    </section>
+
+    <!-- ③ 分析 -->
+    <section class="page" id="page3">
+      <div class="page-head">
+        <div class="kicker">⚙️ 第 3 步 / 共 5 步</div>
+        <h1>分析进行中</h1>
+        <p>逐篇解析与结构化摘要 → 缺口候选收集 → 跨文献合并分组 → 选题生成。已完成的解析与摘要会实时落盘,中途取消或刷新不会浪费。</p>
+      </div>
+      <div class="err-box hidden" id="errBox">
+        <div id="errText"></div>
+        <div class="err-actions">
+          <button class="btn btn-primary btn-sm" id="retryErr">↻ 重试当前步骤</button>
+          <button class="btn btn-ghost btn-sm" id="cancelFromErr">取消并返回清单</button>
+        </div>
+      </div>
+      <div class="card" style="padding:30px 34px">
+        <div class="phases">
+          <div class="phase" id="ph1">
+            <div class="ph-icon">📑</div>
+            <div class="ph-body">
+              <span class="ph-state" id="ps1">待开始</span>
+              <div class="ph-title">逐篇解析 + 结构化摘要</div>
+              <div class="ph-sub" id="sub1">解析标题 / 摘要 / 结论 / 局限(每篇一次模型调用)</div>
+              <div class="pbar"><div class="fill" id="pb1"></div></div>
+            </div>
+          </div>
+          <div class="phase" id="ph2">
+            <div class="ph-icon">🔍</div>
+            <div class="ph-body">
+              <span class="ph-state" id="ps2">待开始</span>
+              <div class="ph-title">缺口挖掘</div>
+              <div class="ph-sub" id="sub2">单篇缺口候选收集 → 跨文献合并分组(应用屏蔽黑名单)</div>
+              <div class="pbar"><div class="fill" id="pb2"></div></div>
+            </div>
+          </div>
+          <div class="phase" id="ph3">
+            <div class="ph-icon">💡</div>
+            <div class="ph-body">
+              <span class="ph-state" id="ps3">待开始</span>
+              <div class="ph-title">选题方向生成</div>
+              <div class="ph-sub" id="sub3">为每个缺口生成 2–3 个候选方向及依据</div>
+              <div class="pbar"><div class="fill" id="pb3"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="cancel-row"><button class="btn btn-ghost btn-sm" id="cancel">取消分析,返回清单</button></div>
+        <div class="cost-strip" id="costP3">本次任务成本:尚未调用模型</div>
+      </div>
+    </section>
+
+    <!-- ④ 结果 -->
+    <section class="page" id="page4">
+      <div class="page-head">
+        <div class="kicker">💎 第 4 步 / 共 5 步</div>
+        <h1>研究缺口与选题建议</h1>
+        <p>缺口按主题分组(≤8 组 + 其他),有证据在前、无证据置底。点「查看证据」核对 文献 · 页码 · 原文段落 三要素;勾选认可的候选方向,导出时将包含。</p>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="blocked-line hidden" id="blockedLine"></div>
+      <div class="search-bar">
+        <span class="s-ic">🔎</span>
+        <input type="text" id="gapSearch" placeholder="搜索缺口关键词,如「分选」「经济性」…" aria-label="搜索研究缺口">
+        <span class="s-count" id="gapCount"></span>
+      </div>
+      <div id="resultBody"></div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="reRun">↻ 重新分析(复用解析缓存)</button>
+        <button class="btn btn-primary" id="to5">下一步 · 导出报告 →</button>
+      </div>
+      <div class="cost-strip" id="costP4"></div>
+    </section>
+
+    <!-- ⑤ 导出 -->
+    <section class="page" id="page5">
+      <div class="page-head">
+        <div class="kicker">⬇️ 第 5 步 / 共 5 步</div>
+        <h1>导出结果</h1>
+        <p>包含主题分组缺口、证据三要素(文献 · 页码 · 原文段落)与候选方向的勾选状态;被屏蔽的缺口不会出现。</p>
+      </div>
+      <div class="export-card" id="exportView"></div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="back4">← 返回结果页</button>
+        <button class="btn btn-primary" id="doExport">⬇ 下载 Markdown</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============ 设置弹窗 ============ -->
+<div class="modal-mask" id="settingsMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="设置 DeepSeek API Key">
+    <h2>设置 DeepSeek API Key</h2>
+    <div class="m-desc">
+      密钥仅保存在<b>本机浏览器 localStorage</b>,不写入任何代码或文件;调用仅发往 DeepSeek 官方接口(api.deepseek.com)。
+      密钥可在 <b>platform.deepseek.com</b> 的「API Keys」页面创建。
+    </div>
+    <div class="key-row">
+      <input type="text" id="keyInput" placeholder="sk-..." autocomplete="off" aria-label="DeepSeek API Key" spellcheck="false">
+      <button class="btn btn-ghost btn-sm" id="toggleKey" title="显示/隐藏" aria-label="显示或隐藏密钥明文">👁</button>
+    </div>
+    <div class="m-desc" style="margin-top:6px">已存密钥以掩码显示(前6位+***+后4位),仅输入新值时替换;清空并保存 = 删除已存密钥。</div>
+    <div class="m-actions">
+      <button class="btn btn-ghost btn-sm" id="closeSettings">取消</button>
+      <button class="btn btn-primary btn-sm" id="saveKey">保存密钥</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+ * GapMiner MVP v0.1 — 纯前端单文件实现
+ * 管线:轻量检测 → 全文解析 → 阶段1逐篇结构化摘要 → 阶段2缺口候选
+ *       → 阶段3跨文献合并分组 → 阶段4选题生成
+ * 模型:DeepSeek chat completions(deepseek-chat),密钥存 localStorage
+ * ===================================================================== */
+
+/* ================= 常量与工具 ================= */
+const API_URL = "https://api.deepseek.com/chat/completions";
+const MODEL = "deepseek-chat";
+const MAX_FILES = 50;            // 硬上限(PRD E4)
+const MAX_FILE_MB = 100;         // 单文件防护(沿用原型)
+const LIGHT_MIN_CHARS = 20;      // 前3页低于此值 → 无法解析(扫描件)
+const POOR_CHARS = 500;          // 前3页低于此值 → 质量差(E7)
+const LONG_TEXT = 20000;         // 超过则先分块摘要(PRD R4 两阶段)
+const CHUNK_SIZE = 12000;
+const STAGE2_TEXT_LIMIT = 16000; // 阶段2携带的全文节选上限
+const PRICE_IN = 2 / 1e6;        // 估算口径:输入 ¥2/百万 tokens
+const PRICE_OUT = 8 / 1e6;       // 输出 ¥8/百万 tokens
+const LS_TASK = "gm-mvp-task-v1";
+
+const $ = id => document.getElementById(id);
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function normStr(s) { return String(s || "").toLowerCase().replace(/\s+/g, "").replace(/[“”„«»"'‘’]/g, '"'); }
+function normLoose(s) { return String(s || "").toLowerCase().replace(/[^0-9a-z一-鿿]+/g, ""); }
+
+let toastT;
+function toast(msg) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ================= 全局状态 ================= */
+const S = {
+  files: [],        // {id,name,size,rawSize,status,reason}  status: pending|checking|ok|poor|bad
+  fileRefs: {},     // id -> File(内存引用,不落盘)
+  parsed: {},       // id -> {paras:[{t,page}], npages}
+  summaries: {},    // id -> {title,abstract,conclusions,limitations:[{point,quote}]}
+  candidates: {},   // id -> [{title,desc,evidence:[{page,quote}]}]  原始候选
+  groups: [],       // [{topic,gaps:[{id,title,desc,evidence:[{file,page,quote,para}],noEvidence,topics:[]}]}]
+  blocked: [],      // [{topic,title}] 屏蔽黑名单(持久)
+  checked: {},      // gapId -> [方向名]
+  cost: { calls: 0, inTok: 0, outTok: 0 },
+  running: false,
+  analyzed: false,
+};
+let cancelFlag = false, lastRunMode = "full", curStep = 1;
+
+/* ================= 主题切换(记忆偏好) ================= */
+const themeBtn = $("themeBtn");
+function applyTheme(dark) {
+  document.body.classList.toggle("dark", dark);
+  themeBtn.textContent = dark ? "☀️" : "🌙";
+  try { localStorage.setItem("gm-theme", dark ? "dark" : "light"); } catch (e) {}
+}
+try { applyTheme(localStorage.getItem("gm-theme") === "dark"); } catch (e) {}
+themeBtn.addEventListener("click", () => applyTheme(!document.body.classList.contains("dark")));
+
+/* ================= API Key 管理(掩码显示:sk-前6***后4) ================= */
+const KEY_MASK = "MASKED";
+function getKey() { try { return localStorage.getItem("gm-deepseek-key") || ""; } catch (e) { return ""; } }
+function maskKey(k) { return k ? k.slice(0, 6) + "***" + k.slice(-4) : ""; }
+function renderKeyStatus() {
+  const k = getKey(), el = $("keyStatus");
+  el.className = "side-key " + (k ? "ok" : "bad");
+  el.textContent = k ? "✓ 密钥已配置(" + maskKey(k) + ")" : "⚠ 未配置 API Key";
+}
+$("openSettings").addEventListener("click", () => {
+  const k = getKey();
+  $("keyInput").value = k ? maskKey(k) : "";
+  $("keyInput").dataset.mode = k ? KEY_MASK : "empty";
+  $("settingsMask").classList.add("on"); $("keyInput").focus();
+});
+$("keyInput").addEventListener("input", () => { $("keyInput").dataset.mode = "edited"; });
+$("closeSettings").addEventListener("click", () => $("settingsMask").classList.remove("on"));
+$("settingsMask").addEventListener("click", e => { if (e.target === $("settingsMask")) $("settingsMask").classList.remove("on"); });
+$("toggleKey").addEventListener("click", () => {
+  const i = $("keyInput"), m = i.dataset.mode;
+  if (m === KEY_MASK) return; // 掩码态不允许切换明文
+  i.type = i.type === "password" ? "text" : "password";
+});
+$("saveKey").addEventListener("click", () => {
+  const i = $("keyInput");
+  let v = i.value.trim();
+  if (i.dataset.mode === KEY_MASK) { $("settingsMask").classList.remove("on"); toast("未修改,密钥保持不变"); return; } // 掩码原样保存 = 不变
+  if (v && !/^sk-[A-Za-z0-9]{20,}$/.test(v)) { toast("密钥格式存疑(应以 sk- 开头),请确认粘贴完整"); return; }
+  try { v ? localStorage.setItem("gm-deepseek-key", v) : localStorage.removeItem("gm-deepseek-key"); } catch (e) {}
+  $("settingsMask").classList.remove("on");
+  renderKeyStatus();
+  toast(v ? "密钥已保存到本机浏览器" : "已清除密钥");
+});
+renderKeyStatus();
+
+/* ================= 成本感知(PRD R1) ================= */
+function estTokens(chars) { return Math.ceil(chars / 2.5); } // 中英混合粗估
+function addUsage(usage, promptChars, outChars) {
+  if (usage && usage.prompt_tokens != null) S.cost.inTok += usage.prompt_tokens;
+  else S.cost.inTok += estTokens(promptChars || 0);
+  if (usage && usage.completion_tokens != null) S.cost.outTok += usage.completion_tokens;
+  else S.cost.outTok += estTokens(outChars || 0);
+  S.cost.calls++;
+  renderCost(); saveTask();
+}
+function costText() {
+  const c = S.cost;
+  if (!c.calls) return "本次任务:尚未调用模型";
+  const yuan = (c.inTok * PRICE_IN + c.outTok * PRICE_OUT).toFixed(3);
+  return "本次任务:已调用 " + c.calls + " 次 · 输入约 " + c.inTok.toLocaleString() + " + 输出约 " + c.outTok.toLocaleString() +
+    " tokens · 估算费用 ¥" + yuan + "(估算口径:输入 ¥2/百万、输出 ¥8/百万 tokens,以 DeepSeek 官方账单为准)";
+}
+function renderCost() { const t = costText(); $("costSide").textContent = t; $("costP3").textContent = t; $("costP4").textContent = t; }
+
+/* ================= 导航 ================= */
+function reachStep(n) {
+  if (n === 1) return true;
+  if (n === 2) return S.files.length > 0;
+  if (n === 3) return S.running || S.analyzed;
+  if (n === 4 || n === 5) return S.analyzed;
+  return false;
+}
+function goStep(n) {
+  curStep = n;
+  for (let i = 1; i <= 5; i++) {
+    $("page" + i).classList.toggle("on", i === n);
+    const nav = document.querySelector('.nav-item[data-step="' + i + '"]');
+    nav.classList.toggle("active", i === n);
+    nav.classList.toggle("done", i < n);
+    nav.querySelector(".num").textContent = i < n ? "✓" : i;
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (n === 4) renderResults();
+  if (n === 5) renderExport();
+}
+document.querySelectorAll(".nav-item").forEach(nv =>
+  nv.addEventListener("click", () => {
+    const s = +nv.dataset.step;
+    if (reachStep(s)) goStep(s); else toast(S.running ? "分析进行中,请先取消" : "请先完成当前步骤");
+  }));
+
+/* ================= PDF.js 懒加载(CDN,双源回退) ================= */
+const PDFJS_SOURCES = [
+  "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.mjs",
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs"
+];
+let pdfjsLib = null;
+async function ensurePdfJs() {
+  if (pdfjsLib) return pdfjsLib;
+  let lastErr = null;
+  for (const url of PDFJS_SOURCES) {
+    try {
+      const mod = await import(/* webpackIgnore: true */ url);
+      const lib = mod.getDocument ? mod : (mod.default || mod);
+      if (!lib || !lib.getDocument) throw new Error("模块结构不符");
+      lib.GlobalWorkerOptions.workerSrc = url.replace("pdf.min.mjs", "pdf.worker.min.mjs");
+      lib.__base = url.replace(/build\/pdf\.min\.mjs$/, "").replace(/pdf\.min\.mjs$/, "");
+      pdfjsLib = lib;
+      return lib;
+    } catch (e) { lastErr = e; }
+  }
+  throw new Error("PDF.js 组件加载失败(需联网加载 CDN 资源):" + (lastErr && lastErr.message || "未知错误"));
+}
+function docLoaderOptions(data, lib) {
+  return { data, cMapUrl: lib.__base + "cmaps/", cMapPacked: true, standardFontDataUrl: lib.__base + "standard_fonts/", isEvalSupported: false };
+}
+
+/* ================= ① 上传 ================= */
+const dz = $("dz");
+dz.addEventListener("click", e => { if (e.target.id !== "pick") $("fileInput").click(); });
+$("pick").addEventListener("click", e => { e.stopPropagation(); $("fileInput").click(); });
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("dragover"); loadFiles(e.dataTransfer.files); });
+$("fileInput").addEventListener("change", e => { loadFiles(e.target.files); e.target.value = ""; });
+
+function loadFiles(list) {
+  const all = Array.from(list || []);
+  const incoming = all.filter(f => /\.pdf$/i.test(f.name));
+  const nonPdf = all.length - incoming.length;
+  let added = 0, dup = 0, full = 0, tooBig = 0;
+  incoming.forEach(f => {
+    if (S.files.length >= MAX_FILES) { full++; return; }
+    if (f.size > MAX_FILE_MB * 1048576) { tooBig++; return; }
+    const id = f.name + "::" + f.size;
+    if (S.files.some(x => x.id === id)) { dup++; return; } // E4 去重:同名+同大小
+    S.files.push({ id, name: f.name, size: fmtSize(f.size), rawSize: f.size, status: "pending", reason: "" });
+    S.fileRefs[id] = f;
+    added++;
+  });
+  if (nonPdf > 0) toast("已忽略 " + nonPdf + " 个非 PDF 文件");
+  if (dup > 0) toast("已跳过 " + dup + " 个重复文件(同名同大小)");
+  if (tooBig > 0) toast("已拦截 " + tooBig + " 个超大文件(单个上限 " + MAX_FILE_MB + " MB)");
+  if (full > 0) toast("已达硬上限 50 篇,超出 " + full + " 个未加入");
+  if (added > 0) { toast("已加入 " + added + " 个文件,开始检测文本层…"); scheduleLightCheck(); }
+  renderQuick();
+}
+
+/* 轻量检测:提取前 3 页文本,判定可解析性(PRD E1/E2/E7) */
+let checking = false;
+function scheduleLightCheck() {
+  if (checking) return;
+  checking = true;
+  (async () => {
+    try {
+      while (true) {
+        const f = S.files.find(x => x.status === "pending" && S.fileRefs[x.id]);
+        if (!f) break;
+        f.status = "checking"; renderQuick();
+        await lightCheck(f);
+        renderQuick();
+      }
+    } finally { checking = false; renderQuick(); }
+  })();
+}
+async function lightCheck(f) {
+  let buf;
+  try { buf = await ensurePdfJs(); }
+  catch (e) { f.status = "bad"; f.reason = "解析组件加载失败,请检查网络后重新检测"; return; }
+  try {
+    const data = new Uint8Array(await S.fileRefs[f.id].arrayBuffer());
+    const doc = await buf.getDocument(docLoaderOptions(data, buf)).promise;
+    let text = "";
+    const n = Math.min(3, doc.numPages);
+    for (let p = 1; p <= n; p++) {
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      text += tc.items.map(i => i.str).join(" ");
+    }
+    const chars = text.replace(/\s+/g, "").length;
+    if (chars < LIGHT_MIN_CHARS) { f.status = "bad"; f.reason = "未检测到文本层,可能为扫描件(E1),无法解析"; }
+    else if (chars < POOR_CHARS) { f.status = "poor"; f.reason = "前 3 页仅提取到 " + chars + " 字符,文本过少,解析质量可能较差(E7)"; }
+    else { f.status = "ok"; f.reason = "可解析(前 3 页 " + chars + " 字符," + doc.numPages + " 页)"; }
+  } catch (e) {
+    const msg = String(e && e.message || e);
+    if (/password|encrypt/i.test(msg)) { f.status = "bad"; f.reason = "PDF 已加密,无法读取(E2)"; }
+    else { f.status = "bad"; f.reason = "文件损坏或读取失败(E2):" + msg.slice(0, 60); }
+  }
+}
+
+function badge(s) {
+  const m = { ok: ["可解析", "ok"], bad: ["无法解析", "bad"], poor: ["质量差", "poor"], checking: ["检测中…", "check"], pending: ["待检测", "wait"] }[s] || ["未知", "wait"];
+  return '<span class="badge ' + m[1] + '">' + m[0] + "</span>";
+}
+function countHint() {
+  const ok = S.files.filter(f => f.status === "ok" || f.status === "poor").length;
+  if (!S.files.length) return "尚未上传文件";
+  let t = "共 " + S.files.length + " 个文件,其中 " + ok + " 个可纳入分析";
+  if (ok && ok < 10) t += "(少于 10 篇,建议 10–30 篇)";
+  if (ok > 30) t += "(超过 30 篇,耗时与成本会增加)";
+  return t;
+}
+function renderQuick() {
+  const el = $("quickList");
+  $("to2").disabled = !S.files.length;
+  $("p1tip").textContent = countHint();
+  if (!S.files.length) { el.innerHTML = ""; $("emptyHint").classList.remove("hidden"); return; }
+  $("emptyHint").classList.add("hidden");
+  const needRecheck = S.files.some(f => f.status === "pending" || (f.status === "bad" && S.fileRefs[f.id] && /组件加载失败/.test(f.reason || "")));
+  el.innerHTML =
+    '<div class="card" style="padding:14px"><table class="tbl"><thead><tr><th>文件名</th><th style="width:100px">大小</th><th style="width:110px">状态</th><th style="width:80px">操作</th></tr></thead><tbody>' +
+    S.files.map((f, i) =>
+      "<tr><td><span class='fname'><span class='fic'>PDF</span>" + esc(f.name) + "</span></td><td style='color:var(--ink-3)'>" + f.size + "</td><td>" + badge(f.status) + "</td><td><button class='btn btn-danger btn-sm' data-qr='" + i + "'>删除</button></td></tr>"
+    ).join("") + "</tbody></table>" +
+    (needRecheck ? '<div style="padding:10px 16px;font-size:12.5px;color:var(--ink-3)"><button class="btn btn-ghost btn-sm" id="recheckBtn">↻ 重新检测未完成的文件</button></div>' : "") +
+    "</div>";
+  el.querySelectorAll("[data-qr]").forEach(b => b.addEventListener("click", () => {
+    const f = S.files.splice(+b.dataset.qr, 1)[0];
+    delete S.fileRefs[f.id]; delete S.parsed[f.id]; delete S.summaries[f.id]; delete S.candidates[f.id];
+    S.analyzed = false; saveTask(); renderQuick(); toast("已删除 1 个文件");
+  }));
+  const rc = $("recheckBtn");
+  if (rc) rc.addEventListener("click", () => {
+    S.files.forEach(f => { if (f.status === "bad" && /组件加载失败/.test(f.reason || "") && S.fileRefs[f.id]) f.status = "pending"; });
+    scheduleLightCheck(); renderQuick();
+  });
+}
+$("rePick").addEventListener("click", () => $("fileInput").click());
+$("to2").addEventListener("click", () => { renderTable(); goStep(2); });
+
+/* ================= ② 清单 ================= */
+function renderTable() {
+  const w = $("fileTable");
+  w.innerHTML = S.files.length
+    ? '<table class="tbl"><thead><tr><th>文件名</th><th style="width:100px">大小</th><th style="width:110px">可解析状态</th><th style="width:240px">说明</th><th style="width:80px">操作</th></tr></thead><tbody>' +
+      S.files.map((f, i) => "<tr><td><span class='fname'><span class='fic'>PDF</span>" + esc(f.name) + "</span></td><td style='color:var(--ink-3)'>" + f.size + "</td><td>" + badge(f.status) + "</td><td style='color:var(--ink-3);font-size:12.5px'>" + esc(f.reason || "—") + "</td><td><button class='btn btn-danger btn-sm' data-rm='" + i + "'>剔除</button></td></tr>").join("") +
+      "</tbody></table>"
+    : '<div class="empty"><div class="e-ic">📂</div>清单为空,请返回上一步上传文件<div style="margin-top:12px"><button class="btn btn-primary btn-sm" id="goBackUp">← 返回上传</button></div></div>';
+  w.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => {
+    const f = S.files.splice(+b.dataset.rm, 1)[0];
+    delete S.fileRefs[f.id]; delete S.parsed[f.id]; delete S.summaries[f.id]; delete S.candidates[f.id];
+    S.analyzed = false; saveTask(); renderTable(); toast("已剔除 1 个文件");
+  }));
+  const gb = $("goBackUp");
+  if (gb) gb.addEventListener("click", () => goStep(1));
+  const ok = S.files.some(f => f.status === "ok" || f.status === "poor");
+  $("start").disabled = !ok;
+  if (ok) $("start").textContent = "开始分析(" + S.files.filter(f => f.status === "ok" || f.status === "poor").length + " 篇)→";
+}
+$("back1").addEventListener("click", () => goStep(1));
+$("start").addEventListener("click", () => {
+  if (S.running) { toast("分析已在进行中"); return; }
+  if (!getKey()) { toast("请先在左下角设置 DeepSeek API Key"); $("openSettings").click(); return; }
+  const n = S.files.filter(f => f.status === "ok" || f.status === "poor").length;
+  if (n < 10) toast("已纳入 " + n + " 篇(少于 10 篇,建议 10–30 篇,仍将继续)");
+  lastRunMode = "full";
+  goStep(3);
+  runPipeline();
+});
+
+/* ================= 模型调用(DeepSeek) ================= */
+function ApiErr(kind, status, detail) { const e = new Error(detail || kind); e.kind = kind; e.status = status; return e; }
+function apiErrMsg(e) {
+  if (e && e.cancelled) return "已取消";
+  const k = e && e.kind;
+  if (k === "auth") return "鉴权失败(401):API Key 无效或已过期,请点击左下角「设置 DeepSeek 密钥」检查。";
+  if (k === "balance") return "余额不足(402):DeepSeek 账户余额不足,请前往 platform.deepseek.com 充值后重试。";
+  if (k === "rate") return "限流(429):请求过于频繁或超出并发上限,请稍后重试。";
+  if (k === "timeout") return "请求超时:模型响应时间过长,请重试;已完成的解析结果不会丢失。";
+  if (k === "network") return "网络错误:无法连接 api.deepseek.com,请检查网络后重试。";
+  if (k === "parse") return "模型输出解析失败:未返回合法 JSON,请点击「重试当前步骤」。";
+  if (k === "apikey") return "未配置 API Key:请点击左下角「设置 DeepSeek 密钥」。";
+  return "模型调用失败" + (e && e.status ? "(HTTP " + e.status + ")" : "") + ":" + (e && e.message ? String(e.message).slice(0, 120) : "未知错误") + ",请重试。";
+}
+const abortSet = new Set();
+async function callModel(messages, opts) {
+  const o = opts || {};
+  if (cancelFlag) throw Object.assign(new Error("cancelled"), { cancelled: true });
+  const key = getKey();
+  if (!key) throw ApiErr("apikey");
+  const body = { model: MODEL, messages, temperature: o.temperature != null ? o.temperature : 0.2, max_tokens: o.maxTokens || 1500, stream: false };
+  if (o.json !== false) body.response_format = { type: "json_object" };
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ctrl = new AbortController();
+    let timedOut = false;
+    abortSet.add(ctrl);
+    const timer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, o.timeoutMs || 240000);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer); abortSet.delete(ctrl);
+      if (res.status === 401) throw ApiErr("auth", 401);
+      if (res.status === 402) throw ApiErr("balance", 402);
+      if (res.status === 429 || res.status >= 500) {
+        lastErr = ApiErr(res.status === 429 ? "rate" : "other", res.status, "HTTP " + res.status);
+        if (attempt < 2) { toast(res.status === 429 ? "限流," + (attempt ? 15 : 5) + " 秒后自动重试…" : "服务端错误,自动重试中…"); await sleep(attempt ? 15000 : 5000); continue; }
+        throw lastErr;
+      }
+      if (!res.ok) {
+        let detail = "";
+        try { const j = await res.json(); detail = j && j.error && j.error.message || ""; } catch (e) {}
+        throw ApiErr("other", res.status, detail || "HTTP " + res.status);
+      }
+      const data = await res.json();
+      const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "";
+      addUsage(data.usage, messages.map(m => m.content).join("").length, content.length);
+      return content;
+    } catch (e) {
+      clearTimeout(timer); abortSet.delete(ctrl);
+      if (timedOut || e.name === "AbortError") throw ApiErr("timeout", 0, "请求超时");
+      if (cancelFlag || e.cancelled) throw Object.assign(new Error("cancelled"), { cancelled: true });
+      if (e.kind) throw e;
+      lastErr = e;
+      if (attempt < 2) { toast("网络波动,自动重试中…"); await sleep(3000); continue; }
+      throw ApiErr("network", 0, e.message);
+    }
+  }
+  throw lastErr || ApiErr("network", 0, "未知错误");
+}
+function parseJsonLoose(s) {
+  let t = String(s || "").trim().replace(/^```(json)?/i, "").replace(/```$/,"").trim();
+  try { return JSON.parse(t); } catch (e) {}
+  const m = t.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
+  const e = new Error("JSON 解析失败"); e.kind = "parse"; throw e;
+}
+
+/* ================= 解析与文本处理 ================= */
+async function extractDoc(id) {
+  const lib = await ensurePdfJs();
+  const ref = S.fileRefs[id];
+  if (!ref) throw new Error("文件丢失");
+  const data = new Uint8Array(await ref.arrayBuffer());
+  const doc = await lib.getDocument(docLoaderOptions(data, lib)).promise;
+  const paras = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    if (cancelFlag) throw Object.assign(new Error("cancelled"), { cancelled: true });
+    let txt = "";
+    try {
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      for (const it of tc.items) { txt += it.str; if (it.hasEOL) txt += "\n"; }
+    } catch (e) { /* 单页失败不阻塞整篇 */ }
+    const lines = txt.split(/\n/).map(s => s.trim()).filter(Boolean);
+    let bufLine = "";
+    const flush = () => {
+      const t = bufLine.trim();
+      if (t.length >= 12) paras.push({ t: t.slice(0, 1200), page: p });
+      bufLine = "";
+    };
+    for (const ln of lines) {
+      bufLine += (bufLine ? " " : "") + ln;
+      if (/[。!?;;"”.]$/.test(ln) || bufLine.length > 500) flush();
+    }
+    flush();
+  }
+  return { paras, npages: doc.numPages };
+}
+function docTextWithPages(paras, limit) {
+  let out = "", trunc = false;
+  for (const p of paras) {
+    const seg = "[P" + p.page + "] " + p.t + "\n";
+    if (out.length + seg.length > limit) { trunc = true; break; }
+    out += seg;
+  }
+  return { out, trunc };
+}
+
+/* 证据校验:模型引用的 quote 必须能在真实提取文本中定位(返回真实段落+页码) */
+function locateQuote(paras, quote) {
+  if (!quote || String(quote).length < 8) return null;
+  const segs = String(quote).split(/[…⋯]+|\.{3,}|。{3,}/).map(s => s.trim()).filter(s => s.length >= 8);
+  const frags = (segs.length ? segs : [String(quote)]).map(normStr).filter(s => s.length >= 8);
+  const fragsL = (segs.length ? segs : [String(quote)]).map(normLoose).filter(s => s.length >= 8);
+  let concat = "", concatL = "", map = [], mapL = [];
+  paras.forEach((p, i) => {
+    const a = normStr(p.t), b = normLoose(p.t);
+    for (const ch of a) { concat += ch; map.push(i); } concat += "\n"; map.push(i);
+    for (const ch of b) { concatL += ch; mapL.push(i); } concatL += "\n"; mapL.push(i);
+  });
+  function allFinds(fr, concatStr, mp) {
+    let first = -1;
+    for (const f of fr) { const i = concatStr.indexOf(f); if (i < 0) return -1; if (first < 0) first = i; }
+    return first;
+  }
+  let idx = allFinds(frags, concat, map);
+  if (idx < 0) idx = allFinds(fragsL, concatL, mapL);
+  if (idx < 0) {
+    const long = frags.concat(fragsL).sort((a, b) => b.length - a.length)[0];
+    if (long && long.length >= 12) {
+      const i1 = concat.indexOf(long);
+      if (i1 >= 0) { idx = i1; }
+      else { const i2 = concatL.indexOf(long); if (i2 >= 0) { idx = i2; map = mapL; } }
+    }
+  }
+  if (idx < 0 || map[idx] == null) return null;
+  const para = paras[map[idx]];
+  return { page: para.page, para: para.t };
+}
+
+/* ================= 落盘持久化(E6) ================= */
+function slimParsed(parsed) {
+  const out = {};
+  for (const k in parsed) {
+    out[k] = { npages: parsed[k].npages, paras: parsed[k].paras.slice(0, 220).map(p => ({ t: p.t.slice(0, 400), page: p.page })) };
+  }
+  return out;
+}
+let quotaWarned = false;
+function saveTask() {
+  let obj = { ts: Date.now(), analyzed: S.analyzed, files: S.files.map(f => ({ id: f.id, name: f.name, size: f.size, rawSize: f.rawSize, status: f.status, reason: f.reason })),
+    parsed: slimParsed(S.parsed), summaries: S.summaries, candidates: S.candidates, groups: S.groups, blocked: S.blocked, checked: S.checked, cost: S.cost };
+  try { localStorage.setItem(LS_TASK, JSON.stringify(obj)); return; } catch (e) {}
+  obj = Object.assign({}, obj, { parsed: {} });
+  try { localStorage.setItem(LS_TASK, JSON.stringify(obj)); if (!quotaWarned) { quotaWarned = true; toast("本地存储空间不足:解析文本未落盘,刷新后需重新解析"); } return; } catch (e) {}
+  obj = Object.assign({}, obj, { candidates: {} });
+  try { localStorage.setItem(LS_TASK, JSON.stringify(obj)); } catch (e) {}
+}
+function loadTask() {
+  try { const raw = localStorage.getItem(LS_TASK); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function clearTask() { try { localStorage.removeItem(LS_TASK); } catch (e) {} }
+
+/* 恢复横幅(E6) */
+(function initResume() {
+  const t = loadTask();
+  if (!t) return;
+  const parsedN = Object.keys(t.summaries || {}).length, gapN = (t.groups || []).reduce((s, g) => s + (g.gaps || []).length, 0);
+  if (!parsedN && !gapN) return;
+  const when = new Date(t.ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  const b = $("resumeBanner");
+  b.classList.remove("hidden");
+  b.innerHTML = "<span>💾 检测到上次任务(" + when + " 保存):已解析 " + parsedN + " 篇" + (gapN ? ",已生成 " + gapN + " 条缺口" : "") + "。刷新前已产生的解析与 API 调用不会浪费。</span>" +
+    '<span style="margin-left:auto;display:flex;gap:8px"><button class="btn btn-primary btn-sm" id="resumeGo">继续上次任务</button><button class="btn btn-ghost btn-sm" id="resumeDrop">丢弃并重新开始</button></span>';
+  $("resumeGo").addEventListener("click", () => {
+    S.files = (t.files || []).map(f => Object.assign({}, f));
+    S.files.forEach(f => { if (f.status === "pending" || f.status === "checking") { f.status = "bad"; f.reason = "刷新后文件引用丢失,请重新上传同名文件后检测"; } });
+    S.parsed = t.parsed || {}; S.summaries = t.summaries || {}; S.candidates = t.candidates || {};
+    S.groups = t.groups || []; S.blocked = t.blocked || []; S.checked = t.checked || {}; S.cost = t.cost || { calls: 0, inTok: 0, outTok: 0 };
+    S.analyzed = !!t.analyzed;
+    b.classList.add("hidden");
+    renderCost(); renderQuick();
+    toast("已恢复上次任务(文件需保留在本机才能重新解析)");
+    if (S.analyzed && S.groups.length) goStep(4); else goStep(2);
+  });
+  $("resumeDrop").addEventListener("click", () => {
+    clearTask();
+    S.files = []; S.parsed = {}; S.summaries = {}; S.candidates = {}; S.groups = []; S.blocked = []; S.checked = {}; S.cost = { calls: 0, inTok: 0, outTok: 0 }; S.analyzed = false;
+    b.classList.add("hidden"); renderCost(); renderQuick(); toast("已丢弃上次任务");
+  });
+})();
+
+/* ================= 分析管线(PRD §7.2) ================= */
+function setPhase(i, st) {
+  const p = $("ph" + i), s = $("ps" + i);
+  p.className = "phase " + st;
+  s.textContent = st === "done" ? "完成 ✓" : st === "running" ? "进行中…" : "待开始";
+}
+function resetPhases() {
+  [1, 2, 3].forEach(i => { setPhase(i, "pending"); $("pb" + i).style.width = "0%"; });
+  $("sub1").textContent = "解析标题 / 摘要 / 结论 / 局限(每篇一次模型调用)";
+  $("sub2").textContent = "单篇缺口候选收集 → 跨文献合并分组(应用屏蔽黑名单)";
+  $("sub3").textContent = "为每个缺口生成 2–3 个候选方向及依据";
+}
+function showErr(msg) { $("errBox").classList.remove("hidden"); $("errText").textContent = msg; }
+function hideErr() { $("errBox").classList.add("hidden"); }
+function isCancel(e) { return e && (e.cancelled || e.name === "AbortError"); }
+
+function activeFiles() { return S.files.filter(f => f.status === "ok" || f.status === "poor"); }
+
+async function pool(items, limit, worker) {
+  let idx = 0, stopped = false, firstErr = null;
+  const runners = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (true) {
+      if (cancelFlag) throw Object.assign(new Error("cancelled"), { cancelled: true });
+      if (stopped) return;
+      const i = idx++;
+      if (i >= items.length) return;
+      try { await worker(items[i], i); }
+      catch (e) { if (!stopped) { stopped = true; firstErr = e; } return; }
+    }
+  });
+  await Promise.all(runners);
+  if (firstErr) throw firstErr;
+}
+
+/* 阶段0+1:全文解析 + 结构化摘要(长文先分块,R4) */
+async function stage1Summarize(f, onDone) {
+  const id = f.id;
+  if (!S.parsed[id]) {
+    if (!S.fileRefs[id]) { f.status = "bad"; f.reason = "文件已丢失(刷新/恢复后未重新上传),无法解析,已跳过"; return; }
+    let res;
+    try { res = await extractDoc(id); }
+    catch (e) { f.status = "bad"; f.reason = "全文解析失败:" + String(e && e.message || e).slice(0, 60) + ",已跳过"; return; }
+    if (!res.paras.length) { f.status = "bad"; f.reason = "全文解析未提取到有效文本,已跳过"; return; }
+    S.parsed[id] = res;
+  }
+  if (S.summaries[id]) return;
+  const paras = S.parsed[id].paras;
+  let fullText = paras.map(p => "[P" + p.page + "] " + p.t).join("\n");
+  let note = "";
+  if (fullText.length > LONG_TEXT) {
+    // R4 两阶段:分块摘要 → 结构化抽取
+    $("sub1").textContent = "《" + f.name + "》篇幅较长,先分块概括…";
+    const chunks = [];
+    for (let i = 0; i < fullText.length; i += CHUNK_SIZE) chunks.push(fullText.slice(i, i + CHUNK_SIZE));
+    const chunkSums = [];
+    for (const c of chunks.slice(0, 8)) {
+      const out = await callModel([
+        { role: "system", content: "你是学术论文解析助手。只输出合法 JSON,不要输出任何其他文本。" },
+        { role: "user", content: "以下是论文《" + f.name + "》的一个片段。请概括该片段的研究内容、方法、结果与局限/未来工作,输出 JSON:{\"summary\":\"300字以内要点概括\"}。\n\n【片段文本】\n" + c }
+      ], { maxTokens: 600 });
+      try { chunkSums.push(parseJsonLoose(out).summary || ""); } catch (e) { chunkSums.push(String(out).slice(0, 400)); }
+    }
+    const tail = docTextWithPages(paras.slice(Math.floor(paras.length * 0.6)), 6000);
+    fullText = "【分段要点概括】\n" + chunkSums.map((s, i) => "(片段" + (i + 1) + ")" + s).join("\n") + "\n\n【论文后部原文节选】\n" + tail.out;
+    note = tail.trunc ? "(原文较长,以分段概括为主)" : "";
+  } else {
+    const d = docTextWithPages(paras, STAGE2_TEXT_LIMIT);
+    fullText = d.out; note = d.trunc ? "(原文已截断)" : "";
+  }
+  const out = await callModel([
+    { role: "system", content: "你是学术论文解析助手。只输出合法 JSON,不要输出任何其他文本。" },
+    { role: "user", content: "请阅读以下论文文本,输出 JSON,格式:{\"title\":\"论文标题\",\"abstract\":\"200字以内中文摘要\",\"conclusions\":\"主要结论,150字以内\",\"limitations\":[{\"point\":\"该论文承认的局限/不足/未解决的问题,中文概括\",\"quote\":\"原文中支撑该局限的原句(中英文均可,直接抄录,可为空字符串)\"}]}\n要求:limitations 提取 2-6 条;若论文未明确写局限,可提炼未来工作方向;只输出 JSON。" + (note ? "注意:原文" + note + "。" : "") + "\n\n【论文文件名】" + f.name + "\n【论文文本】\n" + fullText }
+  ], { maxTokens: 1400 });
+  let j;
+  try { j = parseJsonLoose(out); } catch (e) { e.kind = "parse"; throw e; }
+  S.summaries[id] = {
+    title: String(j.title || f.name),
+    abstract: String(j.abstract || ""),
+    conclusions: String(j.conclusions || ""),
+    limitations: (Array.isArray(j.limitations) ? j.limitations : []).map(l => ({ point: String(l && l.point || ""), quote: String(l && l.quote || "") })),
+  };
+  saveTask();
+}
+
+/* 阶段2:单篇缺口候选(带页码+原文引用) */
+async function stage2Candidates(f, onDone) {
+  const id = f.id;
+  if (S.candidates[id]) return;
+  const sum = S.summaries[id];
+  const d = docTextWithPages(S.parsed[id].paras, STAGE2_TEXT_LIMIT);
+  const out = await callModel([
+    { role: "system", content: "你是研究缺口挖掘助手。只输出合法 JSON,不要输出任何其他文本。" },
+    { role: "user", content: "基于以下论文信息,找出该论文暴露的研究缺口(即\"没人做 / 没做好 / 尚未验证\"的问题,可能是文中承认的局限,也可能是你对比现有工作后的判断),输出 JSON:\n{\"gaps\":[{\"title\":\"缺口一句话概括(中文)\",\"description\":\"缺口说明,80字以内,说明为什么是缺口\",\"evidence\":[{\"page\":页码数字,\"quote\":\"论文原文中直接支撑该缺口的段落片段,必须逐字抄录原文,不得改写\"}]}\n要求:输出 2-5 条缺口;evidence 的 quote 必须来自【全文节选】的原文;若某条缺口找不到原文支撑,该条 evidence 用空数组 []。\n\n【论文】" + sum.title + "(文件:" + f.name + ")\n【摘要】" + sum.abstract + "\n【结论】" + sum.conclusions + "\n【已识别局限】\n" + sum.limitations.map(l => "- " + l.point + (l.quote ? "(原文:" + l.quote + ")" : "")).join("\n") + "\n【全文节选】(带 [P页码] 标记)" + (d.trunc ? "(已截断)" : "") + "\n" + d.out }
+  ], { maxTokens: 1800 });
+  let j;
+  try { j = parseJsonLoose(out); } catch (e) { e.kind = "parse"; throw e; }
+  S.candidates[id] = (Array.isArray(j.gaps) ? j.gaps : []).map(g => ({
+    title: String(g && g.title || "").slice(0, 120),
+    desc: String(g && g.description || "").slice(0, 400),
+    evidence: (Array.isArray(g && g.evidence) ? g.evidence : []).map(e => ({ page: e && (+e.page || 0) || 0, quote: String(e && e.quote || "") })),
+  }));
+  saveTask();
+}
+
+/* 阶段3:跨文献合并分组(≤8 组 + 其他,应用屏蔽黑名单) */
+async function stage3Merge() {
+  const actives = activeFiles();
+  const candMap = {};
+  const candList = [];
+  let droppedQuotes = 0;
+  actives.forEach((f, fi) => {
+    (S.candidates[f.id] || []).forEach((c, ci) => {
+      const cid = "c" + fi + "-" + ci;
+      const evs = [];
+      (c.evidence || []).forEach(e => {
+        const loc = locateQuote(S.parsed[f.id] && S.parsed[f.id].paras || [], e.quote);
+        if (loc) evs.push({ file: f.name, page: loc.page, quote: e.quote.slice(0, 300), para: loc.para });
+        else droppedQuotes++;
+      });
+      candMap[cid] = { title: c.title, desc: c.desc, file: f.name, evidence: evs };
+      candList.push({ cid, title: c.title, description: c.desc, from: f.name, hasEvidence: evs.length > 0 });
+    });
+  });
+  if (!candList.length) return { groups: [], droppedQuotes };
+  const blacklist = S.blocked.length ? "\n\n【屏蔽黑名单】以下主题与缺口已被用户屏蔽,不要输出与之相同或高度相似的主题/缺口:\n" + S.blocked.map(b => "- 主题:" + b.topic + " | 描述:" + b.title).join("\n") : "";
+  const out = await callModel([
+    { role: "system", content: "你是研究缺口分析专家。只输出合法 JSON,不要输出任何其他文本。" },
+    { role: "user", content: "以下是 " + actives.length + " 篇文献的候选研究缺口(编号 cid)。请跨文献合并语义相似的缺口,按研究主题分组,输出 JSON:\n{\"groups\":[{\"topic\":\"主题名(中文,≤12字)\",\"gaps\":[{\"title\":\"合并后的缺口概括\",\"description\":\"综合各文献的说明,120字以内\",\"sources\":[\"cid1\",\"cid2\"]}]}]}\n要求:主题组不超过 8 组(小众或难以归类的缺口统一放入 topic 为「其他」的组);sources 填写该缺口引用的候选编号;无证据候选(hasEvidence=false)也应纳入,合并时保留其来源;不要虚构新的文献来源。" + blacklist + "\n\n【候选缺口列表(JSON)】\n" + JSON.stringify(candList) }
+  ], { maxTokens: 3500, temperature: 0.3 });
+  let j;
+  try { j = parseJsonLoose(out); } catch (e) { e.kind = "parse"; throw e; }
+  // 重建缺口与证据(只保留通过校验的真实证据)
+  let gapSeq = 0;
+  let groups = (Array.isArray(j.groups) ? j.groups : []).map(g => ({
+    topic: String(g && g.topic || "其他").slice(0, 20),
+    gaps: (Array.isArray(g && g.gaps) ? g.gaps : []).map(gg => {
+      const evs = [];
+      (Array.isArray(gg && gg.sources) ? gg.sources : []).forEach(sid => {
+        const c = candMap[sid];
+        if (c) c.evidence.forEach(e => evs.push(e));
+      });
+      const seen = {}, uniq = [];
+      evs.forEach(e => { const k = e.file + "|" + e.page + "|" + normStr(e.quote).slice(0, 40); if (!seen[k]) { seen[k] = 1; uniq.push(e); } });
+      return { id: "g" + (gapSeq++), title: String(gg && gg.title || "").slice(0, 120), desc: String(gg && gg.description || "").slice(0, 500), evidence: uniq, noEvidence: uniq.length === 0, topics: [] };
+    }),
+  })).filter(g => g.gaps.length);
+  // 主题组 ≤8,超出并入「其他」(PRD T3)
+  const named = groups.filter(g => g.topic !== "其他");
+  const other = groups.find(g => g.topic === "其他") || { topic: "其他", gaps: [] };
+  if (named.length > 8) {
+    const keep = named.slice(0, 8), drop = named.slice(8);
+    drop.forEach(g => other.gaps.push.apply(other.gaps, g.gaps));
+    groups = keep.concat(other.gaps.length ? [other] : []);
+  }
+  return { groups, droppedQuotes };
+}
+
+/* 阶段4:选题生成(每缺口 2-3 个方向 + 一句依据) */
+async function stage4Topics(groups) {
+  const gaps = [];
+  groups.forEach(g => g.gaps.forEach(gp => { if (!gp.topics.length) gaps.push(gp); }));
+  if (!gaps.length) return;
+  const payload = gaps.map((gp, i) => ({ index: i, title: gp.title, description: gp.desc, evidenceCount: gp.evidence.length }));
+  const out = await callModel([
+    { role: "system", content: "你是选题建议专家。只输出合法 JSON,不要输出任何其他文本。" },
+    { role: "user", content: "以下是分组后的研究缺口列表。请为每条缺口生成 2-3 个可行的研究题目方向,输出 JSON:\n{\"results\":[{\"index\":0,\"topics\":[{\"name\":\"题目方向(具体到可操作的研究内容)\",\"why\":\"一句选择依据,≤40字,须关联缺口描述或其证据\"}]}]}\n要求:results 数量与输入缺口数一致,index 对应输入的 index;每个缺口恰好 2-3 个方向;依据必须基于缺口本身,不得空泛。\n\n【缺口列表(JSON)】\n" + JSON.stringify(payload) }
+  ], { maxTokens: 2800, temperature: 0.4 });
+  let j;
+  try { j = parseJsonLoose(out); } catch (e) { e.kind = "parse"; throw e; }
+  (Array.isArray(j.results) ? j.results : []).forEach(r => {
+    const gp = gaps[+r && +r.index];
+    if (!gp) return;
+    gp.topics = (Array.isArray(r.topics) ? r.topics : []).slice(0, 3).map(t => ({ name: String(t && t.name || "").slice(0, 120), why: String(t && t.why || "").slice(0, 120) }));
+    if (!gp.topics.length) gp.topics = [{ name: "围绕「" + gp.title + "」开展实证研究", why: "模型未给出方向,已按缺口直接生成兜底方向" }];
+  });
+  gaps.forEach(gp => { if (!gp.topics.length) gp.topics = [{ name: "围绕「" + gp.title + "」开展实证研究", why: "模型未给出方向,已按缺口直接生成兜底方向" }]; });
+}
+
+/* 管线主控 */
+async function runPipeline() {
+  S.running = true; cancelFlag = false; hideErr();
+  $("cancel").textContent = "取消分析,返回清单";
+  try {
+    const actives = activeFiles();
+    if (!actives.length) { toast("没有可分析的文献,请返回清单检查"); goStep(2); return; }
+
+    /* 阶段1:解析 + 摘要(复用缓存,不重复调用) */
+    setPhase(1, "running");
+    let n1 = 0;
+    await pool(actives, 3, async f => {
+      $("sub1").textContent = "正在处理《" + f.name + "》(已开始 " + (n1 + 1) + "/" + actives.length + ")";
+      await stage1Summarize(f);
+      n1++;
+      $("sub1").textContent = "已解析并摘要 " + n1 + " / " + actives.length + " 篇(结果实时落盘)";
+      $("pb1").style.width = (n1 / actives.length * 100).toFixed(0) + "%";
+    });
+    const skipped = actives.filter(f => f.status === "bad");
+    setPhase(1, "done");
+    if (skipped.length) toast(skipped.length + " 篇解析失败已跳过(原因见清单)");
+
+    /* 阶段2:缺口候选收集 */
+    setPhase(2, "running");
+    const target2 = activeFiles().filter(f => S.summaries[f.id] && !S.candidates[f.id]);
+    const total2 = activeFiles().filter(f => S.summaries[f.id]).length;
+    let n2 = 0;
+    $("sub2").textContent = "单篇候选缺口收集中(0/" + total2 + " 篇,已有缓存 " + (total2 - target2.length) + " 篇)";
+    await pool(target2, 3, async f => {
+      await stage2Candidates(f);
+      n2++;
+      $("sub2").textContent = "候选缺口收集中(" + Math.min(total2, n2 + total2 - target2.length) + "/" + total2 + " 篇)";
+      $("pb2").style.width = (n2 / Math.max(1, target2.length) * 60).toFixed(0) + "%";
+    });
+    /* 阶段3:合并分组 */
+    $("sub2").textContent = "跨文献合并分组中(应用屏蔽黑名单,主题 ≤8 组 + 其他)…";
+    $("pb2").style.width = "85%";
+    const merged = await stage3Merge();
+    S.groups = merged.groups;
+    saveTask();
+    setPhase(2, "done");
+    $("pb2").style.width = "100%";
+    if (merged.droppedQuotes) toast("证据校验:" + merged.droppedQuotes + " 条引用未能在原文定位,已剔除以保证证据真实");
+
+    /* 阶段4:选题生成 */
+    const gapTotal = S.groups.reduce((s, g) => s + g.gaps.length, 0);
+    if (gapTotal) {
+      setPhase(3, "running");
+      $("sub3").textContent = "为 " + gapTotal + " 条缺口生成候选方向(每条 2–3 个)…";
+      $("pb3").style.width = "50%";
+      await stage4Topics(S.groups);
+      $("pb3").style.width = "100%";
+      setPhase(3, "done");
+    } else {
+      [3].forEach(i => setPhase(i, "pending"));
+    }
+    saveTask();
+    S.analyzed = true;
+    saveTask();
+    toast(gapTotal ? "分析完成 ✨ 共 " + gapTotal + " 条缺口" : "分析完成,但未发现明显缺口");
+    goStep(4);
+  } catch (e) {
+    if (isCancel(e)) {
+      resetPhases();
+      toast("已取消;已完成解析与摘要的篇目已保留缓存,重新开始分析时会复用");
+      saveTask();
+      goStep(2);
+    } else {
+      showErr(apiErrMsg(e) + (e && e.kind === "parse" ? "(可在控制台查看模型原始输出)" : ""));
+    }
+  } finally {
+    S.running = false;
+  }
+}
+
+$("cancel").addEventListener("click", doCancel);
+$("cancelFromErr").addEventListener("click", doCancel);
+function doCancel() {
+  if (!S.running && !S.analyzed) { goStep(2); return; }
+  cancelFlag = true;
+  abortSet.forEach(c => { try { c.abort(); } catch (e) {} });
+  abortSet.clear();
+  hideErr();
+}
+$("retryErr").addEventListener("click", () => { hideErr(); runPipeline(); });
+
+/* 重新分析:复用解析与摘要缓存,仅重跑阶段2缺口 / 3合并 / 4选题(T10) */
+$("reRun").addEventListener("click", () => {
+  if (S.running) { toast("分析进行中"); return; }
+  if (!getKey()) { toast("请先设置 DeepSeek API Key"); $("openSettings").click(); return; }
+  lastRunMode = "reuse";
+  toast("复用已解析与摘要缓存,仅重跑缺口挖掘与选题生成");
+  goStep(3);
+  runPipeline();
+});
+
+/* ================= ④ 结果渲染 ================= */
+function isBlockedGap(gp) {
+  return S.blocked.some(b => {
+    const t = normLoose(b.title), gt = normLoose(gp.title);
+    if (!t || !gt) return false;
+    return gt.includes(t) || t.includes(gt) || (b.topic && normLoose(gp.title).length > 4 && normLoose(b.topic) === normLoose(gp.title));
+  });
+}
+function gapMatches(gp, kw) {
+  if (!kw) return true;
+  const hay = (gp.title + " " + gp.desc + " " + gp.evidence.map(e => e.quote).join(" ")).toLowerCase();
+  return kw.toLowerCase().split(/\s+/).filter(Boolean).every(t => hay.includes(t));
+}
+function renderResults() {
+  const kw = $("gapSearch").value.trim();
+  const groups = S.groups.map(g => ({ topic: g.topic, gaps: g.gaps.filter(gp => !isBlockedGap(gp)) })).filter(g => g.gaps.length);
+  const total = groups.reduce((s, g) => s + g.gaps.length, 0);
+  const noEv = groups.reduce((s, g) => s + g.gaps.filter(x => x.noEvidence).length, 0);
+  const topics = groups.reduce((s, g) => s + g.gaps.reduce((x, gp) => x + gp.topics.length, 0), 0);
+  const shown = groups.reduce((s, g) => s + g.gaps.filter(gp => gapMatches(gp, kw)).length, 0);
+  $("gapCount").textContent = kw ? "匹配 " + shown + " / " + total + " 条" : total + " 条缺口";
+
+  $("stats").innerHTML =
+    '<div class="stat"><div class="num">' + total + '</div><div class="lbl">研究缺口</div></div>' +
+    '<div class="stat"><div class="num">' + (total - noEv) + '</div><div class="lbl">有原文证据</div></div>' +
+    '<div class="stat warn"><div class="num">' + noEv + '</div><div class="lbl">无直接证据 · 置底</div></div>' +
+    '<div class="stat"><div class="num">' + topics + '</div><div class="lbl">候选选题方向</div></div>';
+
+  const bl = $("blockedLine");
+  if (S.blocked.length) {
+    bl.classList.remove("hidden");
+    bl.innerHTML = "🚫 已屏蔽 " + S.blocked.length + " 条缺口(已持久保存,重新分析时作为约束传给模型;当前结果中已隐藏)<button class='btn btn-ghost btn-sm' id='clearBlocked' style='margin-left:auto'>清空屏蔽记录</button>";
+    $("clearBlocked").addEventListener("click", () => { S.blocked = []; saveTask(); renderResults(); toast("已清空屏蔽记录"); });
+  } else bl.classList.add("hidden");
+
+  $("resultBody").innerHTML = groups.map((g, gi) => {
+    const sorted = [...g.gaps].sort((a, b) => a.noEvidence - b.noEvidence);
+    return '<div class="topic open"><div class="topic-head" tabindex="0" role="button" aria-label="折叠或展开主题 ' + esc(g.topic) + '"><span class="t-ic">🧩</span><span class="t-name">' + esc(g.topic) + '</span><span class="t-count">' + sorted.length + ' 条缺口</span><span class="chev">▾</span></div><div class="topic-body">' +
+      sorted.map(gp => {
+        const dim = gapMatches(gp, kw) ? "" : " dim";
+        const btns = gp.evidence.map((ev, ei) => '<button class="ev-btn" data-ev="' + gp.id + "-" + ei + '" aria-label="展开证据:' + esc(ev.file) + ' 第 ' + ev.page + ' 页">📄 ' + esc(ev.file.length > 26 ? ev.file.slice(0, 26) + "…" : ev.file) + " · P" + ev.page + "</button>").join(" ");
+        const panels = gp.evidence.map((ev, ei) =>
+          '<div class="ev-panel" id="ev-' + gp.id + "-" + ei + '"><div class="ev-src"><span class="file-chip">PDF</span>' + esc(ev.file) + " · 第 " + ev.page + ' 页<span class="tag ev" style="margin-left:6px">已定位原文</span></div>' +
+          '<div class="ev-quote">' + esc(ev.quote) + "</div>" +
+          '<div class="ev-para"><b>所在段落原文(PDF 提取):</b><br>' + esc(ev.para && ev.para.length > 420 ? ev.para.slice(0, 420) + "…" : ev.para) + "</div></div>").join("");
+        const tps = gp.topics.map(t =>
+          '<div class="tp"><input type="checkbox" data-gap="' + gp.id + '" value="' + esc(t.name) + '" aria-label="勾选候选方向:' + esc(t.name) + '"' + (S.checked[gp.id] && S.checked[gp.id].includes(t.name) ? " checked" : "") + '><div><div class="tp-name">' + esc(t.name) + '</div><div class="tp-why">' + esc(t.why) + "</div></div></div>").join("");
+        return '<div class="gap' + (gp.noEvidence ? " no-ev" : "") + dim + '"><div class="gap-head"><span class="gap-title">' + esc(gp.title) + "</span>" +
+          (gp.noEvidence ? '<span class="tag no-ev">无直接证据</span>' : '<span class="tag ev">有证据 ×' + gp.evidence.length + "</span>") + "</div>" +
+          '<div class="gap-desc">' + esc(gp.desc) + "</div>" + btns + panels +
+          '<div class="tp-label">候选方向 · 勾选后导出</div>' + tps +
+          '<div class="gap-foot"><button class="btn btn-danger btn-sm" data-blk="' + esc(gp.id) + '">🗑 屏蔽此缺口</button></div></div>';
+      }).join("") + "</div></div>";
+  }).join("") || '<div class="card"><div class="empty"><div class="e-ic">🔍</div>未发现明显缺口<br><span style="font-size:12px;color:var(--ink-4)">可能原因:文献太少 / 领域太新 / 候选均被合并或屏蔽。可返回增加文献或清空屏蔽记录后重新分析。</span></div></div>';
+
+  document.querySelectorAll(".topic-head").forEach(h => h.addEventListener("click", () => h.parentElement.classList.toggle("open")));
+  document.querySelectorAll(".ev-btn").forEach(b => b.addEventListener("click", () => { const p = $("ev-" + b.dataset.ev); if (p) p.classList.toggle("show"); }));
+  document.querySelectorAll("input[data-gap]").forEach(c => c.addEventListener("change", () => {
+    const g = c.dataset.gap; S.checked[g] = S.checked[g] || [];
+    if (c.checked) { if (!S.checked[g].includes(c.value)) S.checked[g].push(c.value); }
+    else S.checked[g] = S.checked[g].filter(x => x !== c.value);
+    saveTask();
+  }));
+  document.querySelectorAll("[data-blk]").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.blk;
+    for (const g of S.groups) for (const gp of g.gaps) if (gp.id === id) {
+      S.blocked.push({ topic: g.topic, title: gp.title });
+      saveTask(); toast("已屏蔽;已写入持久黑名单,重新分析时将作为约束传入;当前结果中已隐藏");
+      renderResults(); return;
+    }
+  }));
+}
+$("gapSearch").addEventListener("input", renderResults);
+$("to5").addEventListener("click", () => goStep(5));
+
+/* ================= ⑤ 导出(T8:含勾选方向,不含屏蔽缺口) ================= */
+function buildMD() {
+  const groups = S.groups.map(g => ({ topic: g.topic, gaps: g.gaps.filter(gp => !isBlockedGap(gp)) })).filter(g => g.gaps.length);
+  const files = S.files.filter(f => f.status === "ok" || f.status === "poor");
+  let md = "# 研究缺口分析报告\n\n";
+  md += "> 生成时间:" + new Date().toLocaleString("zh-CN") + " · 文献 " + files.length + " 篇 · 由 GapMiner(AI 缺口挖掘助手 MVP)分析生成\n";
+  md += "> 证据格式:文献文件名 · 页码 · 原文段落;候选方向标注「已勾选 / 未勾选」;被屏蔽的缺口不包含在本报告中。\n\n";
+  md += "## 分析文献清单\n\n";
+  files.forEach(f => { md += "- " + f.name + "\n"; });
+  md += "\n";
+  if (!groups.length) { md += "## 分析结论\n\n未发现明显研究缺口。可能原因:文献太少 / 领域太新。\n"; return md; }
+  md += "## 研究缺口(按主题分组)\n\n";
+  groups.forEach((g, gi) => {
+    md += "### " + (gi + 1) + ". " + g.topic + "\n\n";
+    [...g.gaps].sort((a, b) => a.noEvidence - b.noEvidence).forEach(gp => {
+      md += "#### " + gp.title + (gp.noEvidence ? "(无直接证据)" : "") + "\n\n" + gp.desc + "\n\n";
+      if (gp.evidence.length) {
+        md += "**证据:**\n";
+        gp.evidence.forEach(ev => { md += "- " + ev.file + " · 第 " + ev.page + " 页:\n  > " + String(ev.quote).replace(/\n+/g, " ") + "\n"; });
+        md += "\n";
+      } else {
+        md += "**证据:**无直接原文证据(模型推断方向,仅供参考)\n\n";
+      }
+      md += "**候选方向:**\n";
+      (gp.topics || []).forEach(t => {
+        const sel = S.checked[gp.id] && S.checked[gp.id].includes(t.name);
+        md += "- [" + (sel ? "x" : " ") + "] " + t.name + (sel ? "(已勾选)" : "(未勾选)") + " —— " + t.why + "\n";
+      });
+      md += "\n";
+    });
+  });
+  return md;
+}
+function renderExport() {
+  const md = buildMD();
+  const html = esc(md)
+    .replace(/^(# .+)$/gm, '<span class="md-h1">$1</span>')
+    .replace(/^(## .+)$/gm, '<span class="md-h2">$1</span>')
+    .replace(/^(### .+)$/gm, '<span class="md-h3">$1</span>')
+    .replace(/^(#### .+)$/gm, '<span class="md-h3">$1</span>')
+    .replace(/(\*\*[^*]+\*\*)/g, '<span class="md-strong">$1</span>')
+    .replace(/^(&gt; .+)$/gm, '<span class="md-quote">$1</span>');
+  $("exportView").innerHTML = html;
+}
+$("back4").addEventListener("click", () => goStep(4));
+$("doExport").addEventListener("click", () => {
+  const md = buildMD();
+  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "研究缺口分析报告.md";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast("已下载 研究缺口分析报告.md");
+});
+
+/* ================= 初始化 ================= */
+renderCost();
+renderQuick();
+</script>
+</body>
+</html>
