@@ -466,6 +466,33 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function normStr(s) { return String(s || "").toLowerCase().replace(/\s+/g, "").replace(/[“”„«»"'‘’]/g, '"'); }
 function normLoose(s) { return String(s || "").toLowerCase().replace(/[^0-9a-z一-鿿]+/g, ""); }
 
+/* 乱码段落启发式检测(v0.3,保守阈值:只拦明显乱码,避免误伤纯英文文献)
+ * 判据1:去除空白后「非常见符号」(非 CJK/字母数字/常用标点)占比 >25%
+ * 判据2:CJK 占比 <10% 且字符主要粘在超长无空格串里(正常英文以空格分词,乱码长串无空格) */
+function isGarbledText(t) {
+  const raw = String(t || "");
+  const s = raw.replace(/\s+/g, "");
+  if (s.length < 16) return false; // 过短不判,避免误伤短引用
+  let n = 0, cjk = 0, rare = 0;
+  for (const ch of s) {
+    n++;
+    if (/[぀-ヿ㐀-䶿一-鿿가-힣]/.test(ch)) { cjk++; continue; } // 假名/汉字/谚文
+    const c = ch.charCodeAt(0);
+    if (c < 128) {
+      if (/[A-Za-z0-9]/.test(ch)) continue;                                     // ASCII 字母数字
+      if (/[\s.,;:!?'"()\[\]{}<>\/\\|@#%&+\-=*~^`$]/.test(ch)) continue;        // ASCII 常用符号
+    } else if (/[’“”«»„©°-³µ·×‐-‧‰-⁞⺀-⻿　-〿＀-￯]/.test(ch)) continue; // 中文标点/全角/常用符号
+    rare++;
+  }
+  if (n > 0 && rare / n > 0.25) return true;
+  if (cjk / n < 0.10) {
+    const words = raw.trim().split(/\s+/).filter(Boolean);
+    const longRun = words.reduce((a, w) => a + (w.length > 15 ? w.length : 0), 0);
+    if (longRun / n > 0.6) return true;
+  }
+  return false;
+}
+
 let toastT;
 function toast(msg) {
   let t = document.querySelector(".toast");
@@ -663,14 +690,20 @@ async function lightCheck(f) {
     const data = new Uint8Array(await S.fileRefs[f.id].arrayBuffer());
     const doc = await buf.getDocument(docLoaderOptions(data, buf)).promise;
     let text = "";
+    const pageTexts = [];
     const n = Math.min(3, doc.numPages);
     for (let p = 1; p <= n; p++) {
       const page = await doc.getPage(p);
       const tc = await page.getTextContent();
-      text += tc.items.map(i => i.str).join(" ");
+      const pt = tc.items.map(i => i.str).join(" ");
+      pageTexts.push(pt);
+      text += pt;
     }
     const chars = text.replace(/\s+/g, "").length;
+    // v0.3:逐页乱码检测(整篇混入正常文本会稀释占比,故按页判),命中 → 质量差,用户可在步骤②剔除
+    const garbledPage = pageTexts.some(pt => pt.replace(/\s+/g, "").length >= 16 && isGarbledText(pt));
     if (chars < LIGHT_MIN_CHARS) { f.status = "bad"; f.reason = "未检测到文本层,可能为扫描件(E1),无法解析"; }
+    else if (garbledPage) { f.status = "poor"; f.reason = "前 3 页检测到疑似乱码页(编码异常/字体映射损坏),提取质量可能较差,建议剔除或核对"; }
     else if (chars < POOR_CHARS) { f.status = "poor"; f.reason = "前 3 页仅提取到 " + chars + " 字符,文本过少,解析质量可能较差(E7)"; }
     else { f.status = "ok"; f.reason = "可解析(前 3 页 " + chars + " 字符," + doc.numPages + " 页)"; }
   } catch (e) {
@@ -892,6 +925,7 @@ function locateQuote(paras, quote) {
   }
   if (idx < 0 || map[idx] == null) return null;
   const para = paras[map[idx]];
+  if (isGarbledText(para.t)) return null; // v0.3:命中段落为乱码(提取质量差)时不作为证据,走剔除路径
   return { page: para.page, para: para.t };
 }
 
@@ -1113,16 +1147,25 @@ async function stage4Topics(groups) {
   const out = await callModel([
     { role: "system", content: "你是选题建议专家。只输出合法 JSON,不要输出任何其他文本。" },
     { role: "user", content: "以下是分组后的研究缺口列表。请为每条缺口生成 2-3 个可行的研究题目方向,输出 JSON:\n{\"results\":[{\"index\":0,\"topics\":[{\"name\":\"题目方向(具体到可操作的研究内容)\",\"why\":\"一句选择依据,≤40字,须关联缺口描述或其证据\"}]}]}\n要求:results 数量与输入缺口数一致,index 对应输入的 index;每个缺口恰好 2-3 个方向;依据必须基于缺口本身,不得空泛。\n\n【缺口列表(JSON)】\n" + JSON.stringify(payload) }
-  ], { maxTokens: 2800, temperature: 0.4 });
-  let j;
-  try { j = parseJsonLoose(out); } catch (e) { e.kind = "parse"; throw e; }
-  (Array.isArray(j.results) ? j.results : []).forEach(r => {
-    const gp = gaps[+r && +r.index];
+  ], { maxTokens: Math.min(8000, 1000 + gaps.length * 450), temperature: 0.4 }); // v0.3:按缺口数动态放大,避免多缺口时输出被截断
+  let j = null;
+  try { j = parseJsonLoose(out); } catch (e) { /* v0.3:解析失败不再中断管线,全部缺口走兜底并提示 */ }
+  (j && Array.isArray(j.results) ? j.results : []).forEach(r => {
+    // v0.3 修复:旧写法 gaps[+r && +r.index] 中 +r(对象转数字)为 NaN → 恒 falsy → 返回 NaN,
+    // 导致 index:0 在内的所有结果都匹配失败、全量落兜底。现先安全转数字再取缺口。
+    const idx = r ? Number(r.index) : NaN;
+    const gp = Number.isFinite(idx) ? gaps[idx] : null;
     if (!gp) return;
     gp.topics = (Array.isArray(r.topics) ? r.topics : []).slice(0, 3).map(t => ({ name: String(t && t.name || "").slice(0, 120), why: String(t && t.why || "").slice(0, 120) }));
-    if (!gp.topics.length) gp.topics = [{ name: "围绕「" + gp.title + "」开展实证研究", why: "模型未给出方向,已按缺口直接生成兜底方向" }];
   });
-  gaps.forEach(gp => { if (!gp.topics.length) gp.topics = [{ name: "围绕「" + gp.title + "」开展实证研究", why: "模型未给出方向,已按缺口直接生成兜底方向" }]; });
+  let fallbackN = 0;
+  gaps.forEach(gp => {
+    if (!gp.topics.length) {
+      gp.topics = [{ name: "围绕「" + gp.title + "」开展实证研究", why: "模型未给出方向,已按缺口直接生成兜底方向" }];
+      gp.topicsFallback = true; fallbackN++;
+    }
+  });
+  if (fallbackN) toast("⚠ " + fallbackN + "/" + gaps.length + " 条缺口的候选方向为兜底生成(结果中已标注),建议重试分析");
 }
 
 /* 管线主控 */
@@ -1271,7 +1314,7 @@ function renderResults() {
         return '<div class="gap' + (gp.noEvidence ? " no-ev" : "") + dim + '"><div class="gap-head"><span class="gap-title">' + esc(gp.title) + "</span>" +
           (gp.noEvidence ? '<span class="tag no-ev">无直接证据</span>' : '<span class="tag ev">有证据 ×' + gp.evidence.length + "</span>") + "</div>" +
           '<div class="gap-desc">' + esc(gp.desc) + "</div>" + btns + panels +
-          '<div class="tp-label">候选方向 · 勾选后导出</div>' + tps +
+          '<div class="tp-label">候选方向 · 勾选后导出' + (gp.topicsFallback ? " · ⚠兜底方向(模型未给出,建议重试)" : "") + '</div>' + tps +
           '<div class="gap-foot"><button class="btn btn-danger btn-sm" data-blk="' + esc(gp.id) + '">🗑 屏蔽此缺口</button></div></div>';
       }).join("") + "</div></div>";
   }).join("") || '<div class="card"><div class="empty"><div class="e-ic">🔍</div>未发现明显缺口<br><span style="font-size:12px;color:var(--ink-4)">可能原因:文献太少 / 领域太新 / 候选均被合并或屏蔽。可返回增加文献或清空屏蔽记录后重新分析。</span></div></div>';
@@ -1319,7 +1362,7 @@ function buildMD() {
       } else {
         md += "**证据:**无直接原文证据(模型推断方向,仅供参考)\n\n";
       }
-      md += "**候选方向:**\n";
+      md += "**候选方向:**" + (gp.topicsFallback ? "(⚠ 以下为兜底生成方向,模型未给出有效候选,建议重试分析)" : "") + "\n";
       (gp.topics || []).forEach(t => {
         const sel = S.checked[gp.id] && S.checked[gp.id].includes(t.name);
         md += "- [" + (sel ? "x" : " ") + "] " + t.name + (sel ? "(已勾选)" : "(未勾选)") + " —— " + t.why + "\n";
