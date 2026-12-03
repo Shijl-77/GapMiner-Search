@@ -422,11 +422,9 @@
   <div class="modal" role="dialog" aria-modal="true" aria-label="设置模型接入">
     <h2>设置模型接入</h2>
     <div class="m-desc">
-      两种方式任选其一:<b>① 代理地址(推荐,无需密钥)</b>——管理员部署的 Worker 代理地址,打开即用;
-      <b>② 自己的 DeepSeek 密钥</b>——仅保存在本机浏览器 localStorage,不写入任何代码或文件,密钥可在 <b>platform.deepseek.com</b> 的「API Keys」页面创建。
-      两者都配置时优先走代理,代理每日免费额度用完自动回退到自己的密钥。
+      <b>① 代理(已内置,无需任何配置)</b>——打开即用;代理每日免费额度用完会自动提示。<b>② 自己的 DeepSeek 密钥(可选备用)</b>——仅保存在本机浏览器 localStorage,不写入任何代码或文件,可在 <b>platform.deepseek.com</b> 的「API Keys」页面创建;配置后代理额度用完自动切换到你的密钥。
     </div>
-    <div class="m-desc" style="margin-bottom:6px"><b>代理地址</b>(https://…workers.dev):</div>
+    <div class="m-desc" style="margin-bottom:6px"><b>代理地址覆盖</b>(一般无需填写;留空=用内置代理,填 none=禁用代理):</div>
     <div class="key-row">
       <input type="text" id="workerInput" placeholder="https://gapminer-proxy.xxx.workers.dev" autocomplete="off" aria-label="Worker 代理地址" spellcheck="false">
     </div>
@@ -537,7 +535,15 @@ themeBtn.addEventListener("click", () => applyTheme(!document.body.classList.con
 const KEY_MASK = "MASKED";
 const WORKER_DEFAULT = "https://gapminer-proxy.1924607394.workers.dev"; // 部署后可改
 function getKey() { try { return localStorage.getItem("gm-deepseek-key") || ""; } catch (e) { return ""; } }
-function getWorkerUrl() { try { return localStorage.getItem("gm-worker-url") || ""; } catch (e) { return ""; } }
+function getWorkerUrl() {
+  // v0.4.1:内置默认 Worker 地址自动生效;localStorage 值仅为覆盖/清除用
+  // 清除逻辑:localStorage 存 "none" 表示显式禁用内置代理
+  try {
+    const v = localStorage.getItem("gm-worker-url");
+    if (v === "none") return "";
+    return v || WORKER_DEFAULT;
+  } catch (e) { return WORKER_DEFAULT; }
+}
 function maskKey(k) { return k ? k.slice(0, 6) + "***" + k.slice(-4) : ""; }
 function renderKeyStatus() {
   const k = getKey(), w = getWorkerUrl(), el = $("keyStatus");
@@ -564,10 +570,14 @@ $("toggleKey").addEventListener("click", () => {
   i.type = i.type === "password" ? "text" : "password";
 });
 $("saveKey").addEventListener("click", () => {
-  // 代理地址:空 = 清除;必须 https
+  // 代理地址:空 = 恢复内置默认;填 none = 显式禁用代理;填完整地址 = 覆盖
   const wv = $("workerInput").value.trim();
-  if (wv && !/^https:\/\/[A-Za-z0-9.\-]+\.workers\.dev\/?$/.test(wv)) { toast("代理地址应以 https:// 开头且为 *.workers.dev 域名"); return; }
-  try { wv ? localStorage.setItem("gm-worker-url", wv) : localStorage.removeItem("gm-worker-url"); } catch (e) {}
+  if (wv && wv !== "none" && !/^https:\/\/[A-Za-z0-9.\-]+\.workers\.dev\/?$/.test(wv)) { toast("代理地址应以 https:// 开头且为 *.workers.dev 域名(或填 none 禁用)"); return; }
+  try {
+    if (wv === "none") localStorage.setItem("gm-worker-url", "none");
+    else if (wv) localStorage.setItem("gm-worker-url", wv);
+    else localStorage.removeItem("gm-worker-url"); // 空 = 用回内置默认
+  } catch (e) {}
   // 密钥:掩码态原样保存 = 不变
   const i = $("keyInput");
   let v = i.value.trim();
