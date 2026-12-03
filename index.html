@@ -271,8 +271,8 @@
       <div class="nav-item" data-step="5"><span>⬇️</span> 导出报告 <span class="num">5</span></div>
     </nav>
     <div class="side-foot">
-      <div class="side-key bad" id="keyStatus">⚠ 未配置 API Key</div>
-      <button class="side-set" id="openSettings">⚙ 设置 DeepSeek 密钥</button>
+      <div class="side-key bad" id="keyStatus">⚠ 未配置接入方式</div>
+      <button class="side-set" id="openSettings">⚙ 设置模型接入</button>
       <div class="side-cost" id="costSide">本次任务:尚未调用模型</div>
       <div style="margin-top:8px">纯前端运行 · 文献与密钥均不出本机</div>
     </div>
@@ -419,20 +419,26 @@
 
 <!-- ============ 设置弹窗 ============ -->
 <div class="modal-mask" id="settingsMask">
-  <div class="modal" role="dialog" aria-modal="true" aria-label="设置 DeepSeek API Key">
-    <h2>设置 DeepSeek API Key</h2>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="设置模型接入">
+    <h2>设置模型接入</h2>
     <div class="m-desc">
-      密钥仅保存在<b>本机浏览器 localStorage</b>,不写入任何代码或文件;调用仅发往 DeepSeek 官方接口(api.deepseek.com)。
-      密钥可在 <b>platform.deepseek.com</b> 的「API Keys」页面创建。
+      两种方式任选其一:<b>① 代理地址(推荐,无需密钥)</b>——管理员部署的 Worker 代理地址,打开即用;
+      <b>② 自己的 DeepSeek 密钥</b>——仅保存在本机浏览器 localStorage,不写入任何代码或文件,密钥可在 <b>platform.deepseek.com</b> 的「API Keys」页面创建。
+      两者都配置时优先走代理,代理每日免费额度用完自动回退到自己的密钥。
     </div>
+    <div class="m-desc" style="margin-bottom:6px"><b>代理地址</b>(https://…workers.dev):</div>
+    <div class="key-row">
+      <input type="text" id="workerInput" placeholder="https://gapminer-proxy.xxx.workers.dev" autocomplete="off" aria-label="Worker 代理地址" spellcheck="false">
+    </div>
+    <div class="m-desc" style="margin:10px 0 6px"><b>DeepSeek API Key</b>(可选):</div>
     <div class="key-row">
       <input type="text" id="keyInput" placeholder="sk-..." autocomplete="off" aria-label="DeepSeek API Key" spellcheck="false">
       <button class="btn btn-ghost btn-sm" id="toggleKey" title="显示/隐藏" aria-label="显示或隐藏密钥明文">👁</button>
     </div>
-    <div class="m-desc" style="margin-top:6px">已存密钥以掩码显示(前6位+***+后4位),仅输入新值时替换;清空并保存 = 删除已存密钥。</div>
+    <div class="m-desc" style="margin-top:6px">已存密钥以掩码显示(前6位+***+后4位),仅输入新值时替换;清空并保存 = 删除已存值。</div>
     <div class="m-actions">
       <button class="btn btn-ghost btn-sm" id="closeSettings">取消</button>
-      <button class="btn btn-primary btn-sm" id="saveKey">保存密钥</button>
+      <button class="btn btn-primary btn-sm" id="saveKey">保存设置</button>
     </div>
   </div>
 </div>
@@ -527,20 +533,27 @@ function applyTheme(dark) {
 try { applyTheme(localStorage.getItem("gm-theme") === "dark"); } catch (e) {}
 themeBtn.addEventListener("click", () => applyTheme(!document.body.classList.contains("dark")));
 
-/* ================= API Key 管理(掩码显示:sk-前6***后4) ================= */
+/* ================= 接入管理:Worker 代理 + 密钥(掩码显示) ================= */
 const KEY_MASK = "MASKED";
+const WORKER_DEFAULT = "https://gapminer-proxy.1924607394.workers.dev"; // 部署后可改
 function getKey() { try { return localStorage.getItem("gm-deepseek-key") || ""; } catch (e) { return ""; } }
+function getWorkerUrl() { try { return localStorage.getItem("gm-worker-url") || ""; } catch (e) { return ""; } }
 function maskKey(k) { return k ? k.slice(0, 6) + "***" + k.slice(-4) : ""; }
 function renderKeyStatus() {
-  const k = getKey(), el = $("keyStatus");
-  el.className = "side-key " + (k ? "ok" : "bad");
-  el.textContent = k ? "✓ 密钥已配置(" + maskKey(k) + ")" : "⚠ 未配置 API Key";
+  const k = getKey(), w = getWorkerUrl(), el = $("keyStatus");
+  const hasAny = k || w;
+  el.className = "side-key " + (hasAny ? "ok" : "bad");
+  if (w && k) el.textContent = "✓ 代理已启用 · 密钥备用(" + maskKey(k) + ")";
+  else if (w) el.textContent = "✓ 代理已启用(打开即用)";
+  else if (k) el.textContent = "✓ 密钥已配置(" + maskKey(k) + ")";
+  else el.textContent = "⚠ 未配置接入方式";
 }
 $("openSettings").addEventListener("click", () => {
   const k = getKey();
   $("keyInput").value = k ? maskKey(k) : "";
   $("keyInput").dataset.mode = k ? KEY_MASK : "empty";
-  $("settingsMask").classList.add("on"); $("keyInput").focus();
+  $("workerInput").value = getWorkerUrl();
+  $("settingsMask").classList.add("on"); $("workerInput").focus();
 });
 $("keyInput").addEventListener("input", () => { $("keyInput").dataset.mode = "edited"; });
 $("closeSettings").addEventListener("click", () => $("settingsMask").classList.remove("on"));
@@ -551,14 +564,19 @@ $("toggleKey").addEventListener("click", () => {
   i.type = i.type === "password" ? "text" : "password";
 });
 $("saveKey").addEventListener("click", () => {
+  // 代理地址:空 = 清除;必须 https
+  const wv = $("workerInput").value.trim();
+  if (wv && !/^https:\/\/[A-Za-z0-9.\-]+\.workers\.dev\/?$/.test(wv)) { toast("代理地址应以 https:// 开头且为 *.workers.dev 域名"); return; }
+  try { wv ? localStorage.setItem("gm-worker-url", wv) : localStorage.removeItem("gm-worker-url"); } catch (e) {}
+  // 密钥:掩码态原样保存 = 不变
   const i = $("keyInput");
   let v = i.value.trim();
-  if (i.dataset.mode === KEY_MASK) { $("settingsMask").classList.remove("on"); toast("未修改,密钥保持不变"); return; } // 掩码原样保存 = 不变
-  if (v && !/^sk-[A-Za-z0-9]{20,}$/.test(v)) { toast("密钥格式存疑(应以 sk- 开头),请确认粘贴完整"); return; }
-  try { v ? localStorage.setItem("gm-deepseek-key", v) : localStorage.removeItem("gm-deepseek-key"); } catch (e) {}
+  if (i.dataset.mode === KEY_MASK) v = getKey();
+  else if (v && !/^sk-[A-Za-z0-9]{20,}$/.test(v)) { toast("密钥格式存疑(应以 sk- 开头),请确认粘贴完整"); return; }
+  else { try { v ? localStorage.setItem("gm-deepseek-key", v) : localStorage.removeItem("gm-deepseek-key"); } catch (e) {} }
   $("settingsMask").classList.remove("on");
   renderKeyStatus();
-  toast(v ? "密钥已保存到本机浏览器" : "已清除密钥");
+  toast((wv || getWorkerUrl() ? "设置已保存" : "已清除代理") + (v && i.dataset.mode !== KEY_MASK ? " · 密钥已保存" : ""));
 });
 renderKeyStatus();
 
@@ -775,7 +793,7 @@ function renderTable() {
 $("back1").addEventListener("click", () => goStep(1));
 $("start").addEventListener("click", () => {
   if (S.running) { toast("分析已在进行中"); return; }
-  if (!getKey()) { toast("请先在左下角设置 DeepSeek API Key"); $("openSettings").click(); return; }
+  if (!getKey() && !getWorkerUrl()) { toast("请先在左下角「设置模型接入」:填代理地址(免密钥)或自己的 DeepSeek 密钥"); $("openSettings").click(); return; }
   const n = S.files.filter(f => f.status === "ok" || f.status === "poor").length;
   if (n < 10) toast("已纳入 " + n + " 篇(少于 10 篇,建议 10–30 篇,仍将继续)");
   lastRunMode = "full";
@@ -798,29 +816,65 @@ function apiErrMsg(e) {
   return "模型调用失败" + (e && e.status ? "(HTTP " + e.status + ")" : "") + ":" + (e && e.message ? String(e.message).slice(0, 120) : "未知错误") + ",请重试。";
 }
 const abortSet = new Set();
+/* v0.4:双通道——优先走 Worker 代理(密钥在服务端,别人即开即用);
+   未配 Worker 或代理日限额用完(429 daily_limit)时,回退到自己填的密钥直连。
+   Worker 地址存 localStorage(gm-worker-url),密钥仍存 gm-deepseek-key。getWorkerUrl 定义于接入管理段。 */
 async function callModel(messages, opts) {
   const o = opts || {};
   if (cancelFlag) throw Object.assign(new Error("cancelled"), { cancelled: true });
   const key = getKey();
-  if (!key) throw ApiErr("apikey");
+  const workerUrl = getWorkerUrl();
+  if (!key && !workerUrl) throw ApiErr("apikey");
   const body = { model: MODEL, messages, temperature: o.temperature != null ? o.temperature : 0.2, max_tokens: o.maxTokens || 1500, stream: false };
   if (o.json !== false) body.response_format = { type: "json_object" };
+  // 路由:无 Worker → 直连(需密钥);有 Worker 且无密钥 → 仅 Worker;都有 → 先 Worker 失败再直连
+  const useProxyFirst = !!workerUrl;
+  let attemptDirect = !workerUrl;
   let lastErr = null;
+  const doFetch = async (direct) => {
+    const headers = { "Content-Type": "application/json" };
+    if (direct) headers["Authorization"] = "Bearer " + key;
+    return fetch(direct ? API_URL : workerUrl, { method: "POST", headers, body: JSON.stringify(body) });
+  };
+  try {
+    return await execCalls(doFetch, useProxyFirst, attemptDirect, o, messages);
+  } catch (e) {
+    if (e && e.kind === "daily_limit" && key) {
+      // Worker 日限额用完且用户有自己的密钥 → 提示后直连
+      toast("代理免费额度今日已用完,改用你自己的密钥直连");
+      return await execCalls((d) => doFetch(true), false, true, o, messages);
+    }
+    throw e;
+  }
+}
+async function execCalls(doFetch, proxyFirst, direct, o, messages) {
+  const key = getKey();
+  let lastErr = null;
+  const routes = proxyFirst ? [false, direct] : [direct];
+  for (const route of routes) {
+    if (route === false && routes.length > 1 && !key) continue; // 无密钥不试直连
+    try { return await execOne(doFetch, route, o, messages); }
+    catch (e) { lastErr = e; if (e && (e.kind === "daily_limit" || e.cancelled || e.kind === "auth" || e.kind === "balance")) throw e; }
+  }
+  throw lastErr || ApiErr("network", 0, "未知错误");
+}
+async function execOne(doFetch, direct, o, messages) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const ctrl = new AbortController();
     let timedOut = false;
     abortSet.add(ctrl);
     const timer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, o.timeoutMs || 240000);
     try {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-        body: JSON.stringify(body),
-        signal: ctrl.signal
-      });
+      const res = await doFetch(direct);
       clearTimeout(timer); abortSet.delete(ctrl);
       if (res.status === 401) throw ApiErr("auth", 401);
       if (res.status === 402) throw ApiErr("balance", 402);
+      // Worker 代理的日限额错误(429 + daily_limit)需向上传递触发回退逻辑
+      if (!direct && res.status === 429) {
+        let isDaily = false;
+        try { const j = await res.clone().json(); isDaily = j && j.error === "daily_limit"; } catch (e) {}
+        if (isDaily) throw ApiErr("daily_limit", 429, "代理每日额度已用完");
+      }
       if (res.status === 429 || res.status >= 500) {
         lastErr = ApiErr(res.status === 429 ? "rate" : "other", res.status, "HTTP " + res.status);
         if (attempt < 2) { toast(res.status === 429 ? "限流," + (attempt ? 15 : 5) + " 秒后自动重试…" : "服务端错误,自动重试中…"); await sleep(attempt ? 15000 : 5000); continue; }
@@ -828,7 +882,7 @@ async function callModel(messages, opts) {
       }
       if (!res.ok) {
         let detail = "";
-        try { const j = await res.json(); detail = j && j.error && j.error.message || ""; } catch (e) {}
+        try { const j = await res.json(); detail = j && (j.error && j.error.message || j.message) || ""; } catch (e) {}
         throw ApiErr("other", res.status, detail || "HTTP " + res.status);
       }
       const data = await res.json();
