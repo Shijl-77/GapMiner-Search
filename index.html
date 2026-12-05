@@ -426,7 +426,7 @@
     </div>
     <div class="m-desc" style="margin-bottom:6px"><b>代理地址覆盖</b>(一般无需填写;留空=用内置代理,填 none=禁用代理):</div>
     <div class="key-row">
-      <input type="text" id="workerInput" placeholder="https://gapminer-proxy.xxx.workers.dev" autocomplete="off" aria-label="Worker 代理地址" spellcheck="false">
+      <input type="text" id="workerInput" placeholder="https://xxx.ap-shanghai.app.tcloudbase.com/api/deepseek" autocomplete="off" aria-label="Worker 代理地址" spellcheck="false">
     </div>
     <div class="m-desc" style="margin:10px 0 6px"><b>DeepSeek API Key</b>(可选):</div>
     <div class="key-row">
@@ -533,7 +533,7 @@ themeBtn.addEventListener("click", () => applyTheme(!document.body.classList.con
 
 /* ================= 接入管理:Worker 代理 + 密钥(掩码显示) ================= */
 const KEY_MASK = "MASKED";
-const WORKER_DEFAULT = "https://gapminer-proxy.1924607394.workers.dev"; // 部署后可改
+const WORKER_DEFAULT = "https://traditional-bobolink-d1a3349b188-1551575134.ap-shanghai.app.tcloudbase.com/api/deepseek"; // 腾讯云云开发代理
 function getKey() { try { return localStorage.getItem("gm-deepseek-key") || ""; } catch (e) { return ""; } }
 function getWorkerUrl() {
   // v0.4.1:内置默认 Worker 地址自动生效;localStorage 值仅为覆盖/清除用
@@ -572,7 +572,7 @@ $("toggleKey").addEventListener("click", () => {
 $("saveKey").addEventListener("click", () => {
   // 代理地址:空 = 恢复内置默认;填 none = 显式禁用代理;填完整地址 = 覆盖
   const wv = $("workerInput").value.trim();
-  if (wv && wv !== "none" && !/^https:\/\/[A-Za-z0-9.\-]+\.workers\.dev\/?$/.test(wv)) { toast("代理地址应以 https:// 开头且为 *.workers.dev 域名(或填 none 禁用)"); return; }
+  if (wv && wv !== "none" && !/^https:\/\/[^\s]+\/?$/.test(wv)) { toast("代理地址应为完整的 https:// 地址(或填 none 禁用)"); return; }
   try {
     if (wv === "none") localStorage.setItem("gm-worker-url", "none");
     else if (wv) localStorage.setItem("gm-worker-url", wv);
